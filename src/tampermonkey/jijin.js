@@ -3,9 +3,9 @@
 // https://kouchao.github.io/TiantianFundApi/apis/ 所有api信息
 // 更新的话先 cd E:\work\TiantianFundApi-main 然后npm run start
 
-import StockMarket from './jijin-stock.js';
+import StockMarket, { TimeCache, getLatest } from './jijin-stock.js';
 import BKZJ from './jijin-bkzj.js';
-console.log(BKZJ);
+// console.log(TimeCache);
 class CustomStorage {
     constructor() {
         this.storage = localStorage;
@@ -85,14 +85,15 @@ const CLASSIFICATION = {
     '9': '永磁稀土',
     '10': '存储芯片',
     '11': '锂矿',
+    '12': 'MLCC',
     '13': '游戏',
     '14': '北证50',
     '15': '科创芯片',
     '16': '人工智能',
     '17': '有色金属',
     '18': '电网设备',
+    '19': '保险',
     '20': '银行',
-    '21': '多元金融',
     '22': '新能源',
     '23': '稳债基',
     '24': '东数西算',
@@ -102,7 +103,8 @@ const CLASSIFICATION = {
     '28': '精选小盘股',
     '29': '脑机接口',
     '30': '基础化工',
-    '31': '可控核聚变'
+    '31': '可控核聚变',
+    '32': '算力租赁'
 }
 let Tools = {
     dispatchEvent: ($ele, type) => {
@@ -540,19 +542,22 @@ Object.assign(Tools, {
             let result = 0;
             if (day == 'income') {
                 // 购后日增长
-                let aa = bb = (sort > 0 ? 1000 : 0);
+                let aa = (sort > 0 ? 1000 : 0);
+                let bb = (sort > 0 ? 1000 : 0);
                 if (CODES[a.code] && CODES[a.code][day]) aa = CODES[a.code][day];
                 if (CODES[b.code] && CODES[b.code][day]) bb = CODES[b.code][day];
                 result = aa - bb;
             } else if (day == 'credit') {
                 // 信用债
-                let aa = bb = (sort > 0 ? 0 : 10000);
+                let aa = (sort > 0 ? 0 : 10000);
+                let bb = (sort > 0 ? 0 : 10000);
                 if (a.position && +a.position.xx > 0) aa = +a.position.xx;
                 if (b.position && +b.position.xx > 0) bb = +b.position.xx;
                 return sort > 0 ? (bb - aa) : (aa - bb);
             } else if (day == 'sharp1') {
                 // 夏普特率
-                let aa = bb = (sort > 0 ? 0 : 10000);
+                let aa = (sort > 0 ? 0 : 10000);
+                let bb = (sort > 0 ? 0 : 10000);
                 if (a.uniqueInfo && +a.uniqueInfo.sharp1 > 0) aa = +a.uniqueInfo.sharp1;
                 if (b.uniqueInfo && +b.uniqueInfo.sharp1 > 0) bb = +b.uniqueInfo.sharp1;
                 return sort > 0 ? (bb - aa) : (aa - bb);
@@ -563,20 +568,22 @@ Object.assign(Tools, {
                 }
             } else if (day == 'valuation') {
                 // 估值
-                let aa = bb = (sort > 0 ? 1000 : 0);
+                let aa = (sort > 0 ? 1000 : 0);
+                let bb = (sort > 0 ? 1000 : 0);
                 if (CODES[a.code] && CODES[a.code].valuation && CODES[a.code].valuation.valuation) aa = CODES[a.code].valuation.valuation;
                 if (CODES[b.code] && CODES[b.code].valuation && CODES[b.code].valuation.valuation) bb = CODES[b.code].valuation.valuation;
                 result = aa - bb;
             } else if (day == 'valuation_ths') {
                 // 估值_100天
-                let aa =  (sort > 0 ? 1000 : 0);
-                let bb =  (sort > 0 ? 1000 : 0);
+                let aa = (sort > 0 ? 1000 : 0);
+                let bb = (sort > 0 ? 1000 : 0);
                 if (CODES[a.code] && CODES[a.code].valuation_ths_arr && CODES[a.code].valuation_ths_arr.length > 0 && CODES[a.code].valuation_ths_arr[CODES[a.code].valuation_ths_arr.length - 1].valuation) aa = CODES[a.code].valuation_ths_arr[CODES[a.code].valuation_ths_arr.length - 1].valuation;
                 if (CODES[b.code] && CODES[b.code].valuation_ths_arr && CODES[b.code].valuation_ths_arr.length > 0 && CODES[b.code].valuation_ths_arr[CODES[b.code].valuation_ths_arr.length - 1].valuation) bb = CODES[b.code].valuation_ths_arr[CODES[b.code].valuation_ths_arr.length - 1].valuation;
                 result = aa - bb;
             } else if (day == 'standardDeviation') {
                 // 标准差
-                let aa = bb = (sort > 0 ? 1000 : 0);
+                let aa = (sort > 0 ? 1000 : 0);
+                let bb = (sort > 0 ? 1000 : 0);
                 if (a.standardDeviation && a.standardDeviation.populationStdDev) aa = +a.standardDeviation.populationStdDev;
                 if (b.standardDeviation && b.standardDeviation.populationStdDev) bb = +b.standardDeviation.populationStdDev;
                 result = aa - bb;
@@ -613,6 +620,7 @@ Object.assign(Tools, {
     // 是否是债基
     isDebt: (code) => {
         const data = DATAS[code];
+        if (!data) return 2;
         let { Ftype = '债权', name } = data;
         // console.log(data);
         let is = 2;//债基
@@ -622,7 +630,7 @@ Object.assign(Tools, {
         } else if (Ftype.includes('QDII')) {
             is = 3; //QDII
             // is = 1;
-        } else if ((data.asset && (+data.asset.gp > 1 || +data.asset.jj > 0)) || Ftype.includes('混合型') || Ftype.includes('指数型') || Ftype.includes('商品') || name.includes('混合')) {
+        } else if ((data.asset && (+data.asset.gp > 20 || +data.asset.jj > 0)) || Ftype.includes('混合型') || Ftype.includes('指数型') || Ftype.includes('商品') || name.includes('混合')) {
             // 股票占比大于10的
             is = 1;
         }
@@ -823,7 +831,12 @@ Object.assign(Tools, {
         })
         // console.log(classify_dp);
         const classification = { ...CLASSIFICATION, '-1': '其他' };
-        document.querySelector('.j-classify-btn-group').innerHTML = Object.keys(classification).sort((a, b) => classify_dp[b]?.['+'] - classify_dp[a]?.['+'] ?? 0).map(key => (`<button class="mr10 mb10 ${SORT.classify == key ? 'reb' : ''}" value="${key}"><span>${['1', '2', '9', '10', '17', '18', '24', '30'].includes(key) ? '🔥' : ''}${classification[key]}</span>${classify_dp[key] ? `<span class="red ml5">${classify_dp[key]['+']}</span>,<span class="green">${classify_dp[key]['-']}</span>` : ''}</button>`)).join('')
+        const classify_filter_arr = ['1', '2', '9', '10', '12', '15', '24', '26', '27'];
+        function getClassifySort(classify) {
+            return classify.sort((a, b) => classify_dp[b]?.['+'] - classify_dp[a]?.['+'] ?? 0).map(key => (`<button class="mr10 mb10 ${SORT.classify == key ? 'reb' : ''}" value="${key}" title="${key}"><span>${classify_filter_arr.includes(key) ? '🔥' : ''}${classification[key]}</span>${classify_dp[key] ? `<span class="red ml5">${classify_dp[key]['+']}</span>,<span class="green">${classify_dp[key]['-']}</span>` : ''}</button>`)).join('')
+        }
+        // document.querySelector('.j-classify-btn-group').innerHTML = Object.keys(classification).sort((a, b) => classify_dp[b]?.['+'] - classify_dp[a]?.['+'] ?? 0).map(key => (`<button class="mr10 mb10 ${SORT.classify == key ? 'reb' : ''}" value="${key}"><span>${['1', '2', '9', '10', '12','17', '18', '24'].includes(key) ? '🔥' : ''}${classification[key]}</span>${classify_dp[key] ? `<span class="red ml5">${classify_dp[key]['+']}</span>,<span class="green">${classify_dp[key]['-']}</span>` : ''}</button>`)).join('') 
+        document.querySelector('.j-classify-btn-group').innerHTML = (getClassifySort(classify_filter_arr) + `<br>` + getClassifySort(Object.keys(classification).filter(key => !classify_filter_arr.includes(key))));
     },
     storageDatas: async () => {
         customStorage.setItem('jijin.datas', DATAS);
@@ -1629,11 +1642,6 @@ Object.assign(Tools, {
         let increment = -1;
         datas.forEach((data, index) => {
             // console.log(data)
-            // 判断是否更新
-            let is_new = false;
-            if (new Date().getDate() == new Date(data.netWorthDate).getDate()) {
-                is_new = true;
-            }
             // 定投收益率
             let dtSly = 0;
             if (CODES[data.code] && CODES[data.code].investment) {
@@ -1674,11 +1682,6 @@ Object.assign(Tools, {
                         }
                     })
                 }
-            }
-            // 判断是否限购
-            let is_limited = false;
-            if (data.maxBuy && +data.maxBuy <= 100000) {
-                is_limited = true;
             }
             // 判断是否有筛选
             // 债券组合筛选
@@ -1722,11 +1725,7 @@ Object.assign(Tools, {
                                                                                         <p class="fs12 gray" style="text-indent:2em;">-${count_neg.count},${count_neg.sum}（${count_neg.num}/${count_neg.max}）</p>
                                                                                     </td>
                                                                                     <td>
-                                                                                        <span class="j-code-name ${(is_limited || (data.sgzt && data.sgzt.includes('暂停'))) ? 'del' : ''}" style="white-space:initial; " title="限购：${Tools.convertNumber(data.maxBuy)}">${data.name}${(is_limited || +data.maxBuy < 1000000) ? `<span class="gray fs12">/${data.maxBuy}</span>` : ''}${(data.sgzt && data.sgzt.includes('暂停')) ? `/${data.sgzt}` : ''}</span>
-                                                                                        ${is_new ? '<span title="已经更新">🔥</span>' : ''}
-                                                                                        ${CODES[data.code] && Object.keys(EMOJIS).map(emoji => {
-                                                                                return CODES[data.code][EMOJIS[emoji].key] == 1 ? `<span class="j-code-emoji-del" data-emoji="${emoji}" style="" title="${EMOJIS[emoji].title}">${emoji}</span>` : '';
-                                                                            }).join('') || ''}
+                                                                                        <fund-name code="${data.code}"></fund-name>
                                                                                         <p class="j-copyText fs12 green">${CODES[data.code] && CODES[data.code].note ? CODES[data.code].note : ''}</p>
                                                                                         ${(Array.isArray(data.relateTheme) || (CODES[data.code] && CODES[data.code].classify)) ? `<p class="wsi">` : ''}
                                                                                         ${(CODES[data.code] && CODES[data.code].classify) ? `<span class="u-box-1 mr5 j-classify" style="color:green;">${CLASSIFICATION[CODES[data.code].classify]}</span>` : ''}
@@ -1842,7 +1841,7 @@ Object.assign(Tools, {
                     <th>购后均日涨<span class="caret-wrapper ${SORT.day == 'income' ? sortClassname : ''}" data-day="income"><i class="sort-caret ascending"></i><i class="sort-caret descending"></i></span></th>
                     <th>连涨跌/幅度<span class="caret-wrapper ${SORT.day == 'sumLastDp' ? sortClassname : ''}" data-day="sumLastDp"><i class="sort-caret ascending"></i><i class="sort-caret descending"></i></span></th>
                     <!-- <th>基金估值<span class="caret-wrapper ${SORT.day == 'valuation' ? sortClassname : ''}" data-day="valuation"><i class="sort-caret ascending"></i><i class="sort-caret descending"></i></span></th> -->
-                    <th>天天估值<span class="caret-wrapper ${SORT.day == 'valuation_ths' ? sortClassname : ''}" data-day="valuation_ths"><i class="sort-caret ascending"></i><i class="sort-caret descending"></i></span><span style="font-weight:normal;" class="j-valuation-ths-sort"></span></th>
+                    <th>新浪估值<span class="caret-wrapper ${SORT.day == 'valuation_ths' ? sortClassname : ''}" data-day="valuation_ths"><i class="sort-caret ascending"></i><i class="sort-caret descending"></i></span><span style="font-weight:normal;" class="j-valuation-ths-sort"></span></th>
                     ${total_arr.map((total, index) => {
             return `<th>${total[1]}<span class="caret-wrapper ${SORT.day == total[0] ? sortClassname : ''}" data-day="${total[0]}"><i class="sort-caret ascending"></i><i class="sort-caret descending"></i></span>${index == 0 ? '<span style="font-weight:normal;" class="j-fund-sort"></span>' : ''}</th>`
         }).join('')}
@@ -1991,8 +1990,9 @@ Object.assign(Tools, {
 
         // 获取需要更新的列表
         const arr = Object.keys(DATAS).filter(code => {
-            // return Tools.isDebt(code) == 1;
-            return Tools.isDebt(code) == 1 || Tools.isDebt(code) == 2;
+            // return false;
+            return Tools.isDebt(code) == 1;
+            // return Tools.isDebt(code) == 1 || Tools.isDebt(code) == 2;
         }).filter(code => {
             // 当前时间大约20点
             if (new Date().getHours() >= 20) {
@@ -2010,7 +2010,7 @@ Object.assign(Tools, {
                 if (date.getDay() != new Date(DATAS[code].netWorthDate).getDay()) return code;
             }
         });
-        console.log(arr.length);
+        // console.log(arr.length);
         if (arr.length > 0) Tools.updatasCodes(document.querySelector('.j-code-updata'), arr);
 
         // 获取持仓列表
@@ -2264,260 +2264,26 @@ addEventListener($table, 'click', (e) => {
     myAlert.data = code;
     myAlert.show(`<fund-valuation-echarts code="${code}" />`);
 }, '.j-valuation-ths-text')
-// console.log(Tools.getNowCodes());
-/**
- * 基金自动请求类（交易日自动刷新，支持页面刷新后保持请求间隔）
- * 使用示例：
- * const fetcher = new FundAutoFetcher({
- *   apiUrl: '/myTTJJFundValuation',
- *   fundCodes: ['01687', '22232'],
- *   refreshInterval: 5 * 60 * 1000,
- *   onData: (data) => console.log('收到数据', data),
- *   onError: (err) => console.error('请求失败', err),
- *   onStatusChange: (msg) => console.log('状态', msg),
- * });
- * fetcher.start();
- */
-class FundAutoFetcher {
-    /**
-     * @param {Object} config 配置对象
-     * @param {string} config.apiUrl 接口地址（必填）
-     * @param {string[]|string} config.fundCodes 基金代码数组或逗号分隔字符串（必填）
-     * @param {number} config.refreshInterval 刷新间隔（毫秒），默认 300000（5分钟）
-     * @param {Object} config.tradeStart 交易开始时间 {hour, minute}，默认 {hour:9, minute:30}
-     * @param {Object} config.tradeEnd 交易结束时间 {hour, minute}，默认 {hour:15, minute:0}
-     * @param {Function} config.onData 成功获取数据后的回调，参数为解析后的数据数组
-     * @param {Function} config.onError 请求失败的回调，参数为错误对象
-     * @param {Function} config.onStatusChange 状态变化的回调，参数为状态描述字符串
-     * @param {string} config.storageKey localStorage 中存储上次请求时间的键名，默认 'fund_last_fetch_time'
-     */
-    constructor(config) {
-        this.apiUrl = config.apiUrl;
-        // if (!this.apiUrl) throw new Error('apiUrl 不能为空');
 
-        // 处理基金代码
-        if (Array.isArray(config.fundCodes)) {
-            this.fundCodes = config.fundCodes.join(',');
-        } else {
-            this.fundCodes = config.fundCodes;
+// 新浪估值查询
+// 交易时段心跳（自动启停） 5分钟刷新一次
+class SinaFundValuationFetcher {
+    constructor() {
+        this.storageKey = 'fund_last_fetch_time';
+    }
+    async fetchValuation(codes) {
+        const response = await Tools.fetch('mySinaFundValuation', { codes: codes });
+        if (response.code != 0) {
+            throw new Error(`HTTP ${response.msg}`);
         }
-
-        this.refreshInterval = config.refreshInterval || 5 * 60 * 1000; // 默认5分钟
-        this.tradeStart = config.tradeStart || { hour: 9, minute: 30 };
-        this.tradeEnd = config.tradeEnd || { hour: 15, minute: 0 };
-        this.onData = config.onData || (() => { });
-        this.onError = config.onError || (() => { });
-        this.onStatusChange = config.onStatusChange || (() => { });
-        this.storageKey = config.storageKey || 'fund_last_fetch_time';
-
-        // 定时器ID
-        this._timeoutId = null;
-    }
-
-    // ---------- 辅助方法 ----------
-    _isWeekday(date) {
-        const day = date.getDay();
-        return day >= 1 && day <= 5; // 周一至周五
-    }
-
-    _isTradeTime(date) {
-        const hours = date.getHours();
-        const minutes = date.getMinutes();
-        const currentTotal = hours * 60 + minutes;
-        const startTotal = this.tradeStart.hour * 60 + this.tradeStart.minute;
-        const endTotal = this.tradeEnd.hour * 60 + this.tradeEnd.minute;
-        return currentTotal >= startTotal && currentTotal <= endTotal;
-    }
-
-    // 获取下一个工作日的 00:00:00
-    _getNextWorkday(date) {
-        const next = new Date(date);
-        next.setHours(0, 0, 0, 0);
-        next.setDate(next.getDate() + 1);
-        while (!this._isWeekday(next)) {
-            next.setDate(next.getDate() + 1);
-        }
-        return next;
-    }
-
-    // 获取下一个交易开始时间
-    _getNextTradeStart(date) {
-        const now = date;
-        const startToday = new Date(now);
-        startToday.setHours(this.tradeStart.hour, this.tradeStart.minute, 0, 0);
-
-        if (now < startToday) {
-            return startToday;
-        } else {
-            // 已收盘，找下一个工作日的开盘时间
-            let nextDay = new Date(now);
-            nextDay.setDate(nextDay.getDate() + 1);
-            nextDay.setHours(this.tradeStart.hour, this.tradeStart.minute, 0, 0);
-            while (!this._isWeekday(nextDay)) {
-                nextDay.setDate(nextDay.getDate() + 1);
-            }
-            return nextDay;
-        }
-    }
-
-    // ---------- 核心请求方法 ----------
-    async _fetchValuation(codes = this.fundCodes) {
-        try {
-            const url = `${this.apiUrl}?codes=${encodeURIComponent(codes)}`;
-            const response = await Tools.fetch('myTTJJFundValuation', { codes: codes });
-            if (response.code != 0) {
-                throw new Error(`HTTP ${response.msg}`);
-            }
-            const data = response.data;
-            // 请求成功后记录当前时间戳
-            localStorage.setItem(this.storageKey, Date.now().toString());
-            this.onData(data);
-        } catch (err) {
-            this.onError(err);
-        }
-    }
-
-    // ---------- 定时调度逻辑 ----------
-    _stopAllTimers() {
-        if (this._timeoutId) {
-            clearTimeout(this._timeoutId);
-            this._timeoutId = null;
-        }
-    }
-
-    // 交易时段内的递归调度（每次请求后自动安排下一次）
-    _startTradeTimeRefresh() {
-        this._stopAllTimers();
-        this.onStatusChange(`交易时段内，启动自动刷新`);
-
-        // 定义递归调度函数
-        const scheduleNextFetch = () => {
-            // 每次请求前检查是否仍在交易时段
-            if (!this._isTradeTime(new Date())) {
-                this.onStatusChange('交易时段已结束，重新调度');
-                this._scheduleNext();
-                return;
-            }
-
-            // 执行请求
-            this._fetchValuation().finally(() => {
-                // 无论成功失败，安排下一次
-                this._timeoutId = setTimeout(() => {
-                    scheduleNextFetch();
-                }, this.refreshInterval);
-            });
-        };
-
-        // 根据上次请求时间决定首次请求的时机
-        const now = Date.now();
-        const lastTime = localStorage.getItem(this.storageKey);
-        if (!lastTime) {
-            // 从未请求过，立即请求
-            scheduleNextFetch();
-        } else {
-            const elapsed = now - parseInt(lastTime, 10);
-            if (elapsed >= this.refreshInterval) {
-                // 已超过间隔，立即请求
-                scheduleNextFetch();
-            } else {
-                // 等待剩余时间后再请求
-                const wait = this.refreshInterval - elapsed;
-                this.onStatusChange(`距离上次请求已过 ${Math.round(elapsed / 1000)}秒，等待 ${Math.round(wait / 1000)}秒后首次请求`);
-                this._timeoutId = setTimeout(() => {
-                    scheduleNextFetch();
-                }, wait);
-            }
-        }
-    }
-
-    _scheduleNext() {
-        this._stopAllTimers();
-
-        const now = new Date();
-        const isWeekdayNow = this._isWeekday(now);
-        const inTradeTime = this._isTradeTime(now);
-
-        if (!isWeekdayNow) {
-            // 非工作日：计算下一个工作日0点
-            this.onStatusChange('今日非交易日，等待下一个交易日...');
-            const nextWorkday = this._getNextWorkday(now);
-            const waitMs = nextWorkday.getTime() - now.getTime();
-            this._timeoutId = setTimeout(() => {
-                this._scheduleNext();
-            }, waitMs);
-            return;
-        }
-
-        // 是工作日
-        if (inTradeTime) {
-            this._startTradeTimeRefresh();
-        } else {
-            // 工作日但不在交易时间：计算下一个交易开始时间
-            this.onStatusChange(`今日为交易日，但当前不在交易时段，等待开盘...`);
-            const nextStart = this._getNextTradeStart(now);
-            const waitMs = nextStart.getTime() - now.getTime();
-            this._timeoutId = setTimeout(() => {
-                this._scheduleNext();
-            }, waitMs);
-        }
-    }
-
-    // ---------- 公开方法 ----------
-    /**
-     * 启动自动调度
-     */
-    start() {
-        this._scheduleNext();
-    }
-
-    /**
-     * 停止所有定时器，不再自动请求
-     */
-    stop() {
-        this._stopAllTimers();
-        this.onStatusChange('已停止自动刷新');
-    }
-
-    /**
-     * 立即手动请求一次数据（不改变定时调度）
-     */
-    async fetchNow(codes) {
-        await this._fetchValuation(codes);
-    }
-
-    /**
-     * 判断当前是否在交易时段内
-     * @returns {boolean}
-     */
-    isTradingTime() {
-        return this._isTradeTime(new Date());
-    }
-
-    /**
-     * 获取当前状态描述（可用于界面显示）
-     * @returns {string}
-     */
-    getStatus() {
-        const now = new Date();
-        const isWeekday = this._isWeekday(now);
-        const inTradeTime = this._isTradeTime(now);
-        if (!isWeekday) return '非交易日';
-        if (inTradeTime) return '交易时段中';
-        return '交易时段外';
-    }
-}
-const fetcher = new FundAutoFetcher({
-    // apiUrl: '/myTTJJFundValuation',
-    fundCodes: Object.keys(DATAS).filter(code => {
-        return Tools.isDebt(code) == 1;
-    }) || Tools.getNowCodes(),
-    refreshInterval: 5 * 60 * 1000,
-    onData: (data) => {
+        const data = response.data;
+        // 请求成功后记录当前时间戳
+        localStorage.setItem(this.storageKey, Date.now().toString());
         // console.log('最新数据', data);
         // 更新你的 UI
         // 假设返回格式是数组
         data.forEach(item => {
-            const code = item.fundcode;
+            const code = item.code;
             if (!CODES[code]) CODES[code] = {};
             if (!CODES[code].valuation_ths_arr) CODES[code].valuation_ths_arr = [];
             // 判断是否是同一天
@@ -2528,28 +2294,24 @@ const fetcher = new FundAutoFetcher({
             }
             CODES[code].valuation_ths_arr.push({
                 code: code,
-                valuation: +item.gszzl,
+                valuation: Math.round(+item.changePct * 100) / 100,
                 // date: item.conf_date,
-                date: item.gztime,
+                date: `${item.date} ${item.time}`,
                 // query_date: Tools.getTime(),
-            })
+            });
             // 去重
             CODES[code].valuation_ths_arr = [...new Set(CODES[code].valuation_ths_arr)];
-        })
+        });
         Tools.storageDatas();
         Tools.updateDatasTable();
-    },
-    onError: (err) => {
-        console.error('请求失败', err);
-    },
-    onStatusChange: (msg) => {
-        // document.getElementById('status').textContent = msg;
-        console.log(msg);
     }
+}
+const sinaFetcher = new SinaFundValuationFetcher();
+StockMarket.tick.on(() => {
+    console.log('sina tick fund valuation');
+    sinaFetcher.fetchValuation(Tools.getNowCodes());
 });
 
-fetcher.start();
-// fetcher.fetchNow(Tools.getNowCodes());
 
 // 拼凑tr数据
 const getJZZL = (history) => {
@@ -2609,7 +2371,7 @@ const getCompareMonthTable = (arr, Month) => {
     let str = `
         <table>
             <thead>
-                <tr><th></th>${arr.map(code => `<th><div class="owb" style="white-space:initial;">${DATAS[code].name}</div></th>`).join('')}</tr>
+                <tr><th></th>${arr.map(code => `<th><div class="owb" style="white-space:initial;"><fund-name code="${code}"></fund-name></div><span class="u-box-1" style="color:green; font-weight:normal;">${CODES[code]?.classify ? CLASSIFICATION[CODES[code].classify] : ''}</span></th>`).join('')}</tr>
             </thead>
             <tbody>
                 ${Object.keys(DATAS[arr[0]].customMonthData).map(month => {
@@ -2720,11 +2482,6 @@ addEventListener($table, 'click', e => {
         $tr.classList.add('select');
     }
 }, 'tr')
-// 基金名称点击
-addEventListener($table, 'click', e => {
-    const code = e.target.closest('[data-code]').getAttribute('data-code');
-    compareCodes([code]);
-}, '.j-code-name')
 // 基金分类被点击
 addEventListener($table, 'click', e => {
     const classify = e.target.innerHTML;
@@ -2954,16 +2711,6 @@ addEventListener($form, 'click', e => {
 //         Tools.updateDatasTable();
 //     }
 // }, '.j-code-heavy-del')
-// 删除emoji
-addEventListener($table, 'click', e => {
-    const code = e.target.closest('[data-code]').getAttribute('data-code');
-    const emoji = e.target.getAttribute('data-emoji');
-    // console.log(code)
-    if (confirm(`确定取消${EMOJIS[emoji].title}吗?`)) {
-        Tools.setCustomCodes(code, { [EMOJIS[emoji].key]: 0 });
-        Tools.updateDatasTable();
-    }
-}, '.j-code-emoji-del')
 // 添加限额
 // addEventListener($form, 'click', e => {
 //     const code = $codeIpt.value;
@@ -3513,7 +3260,7 @@ class Contextmenu {
             this.hide();
         }
         if (con.includes('更新估值')) {
-            fetcher.fetchNow([code]);
+            sinaFetcher.fetchValuation([code]);
             this.hide();
         }
         if (con.includes('更新债权')) {
@@ -3562,7 +3309,7 @@ class Contextmenu {
             this.hide();
         }
         if (con.includes('列表估值')) {
-            fetcher.fetchNow(Tools.getNowCodes());
+            sinaFetcher.fetchValuation(Tools.getNowCodes());
             this.hide();
         }
         if (con.includes('列表债券')) {
@@ -4263,6 +4010,58 @@ class FundValuationScalingEcharts extends HTMLElement {
     }
 }
 customElements.define('fund-valuation-scaling-echarts', FundValuationScalingEcharts);
+// 自定义基金name
+class FundName extends HTMLElement {
+    constructor() {
+        super();
+        this.code = this.getAttribute('code');
+        const data = DATAS[this.code];
+        // 判断是否限购
+        let is_limited = false;
+        if (data.maxBuy && +data.maxBuy <= 100000) {
+            is_limited = true;
+        }
+        // 判断是否更新
+        let is_new = false;
+        if (new Date().getDate() == new Date(data.netWorthDate).getDate()) {
+            is_new = true;
+        }
+        const shadow = this.attachShadow({ mode: 'open' });
+        shadow.innerHTML = `
+            <style>
+            .del {
+                color: gray;
+                text-decoration: line-through;
+            }
+            .fs12 {
+                font-size: 12px;
+            }
+            .gray {
+                color: gray;
+            }
+            </style>
+            <span class="j-code-name ${(is_limited || (data.sgzt && data.sgzt.includes('暂停'))) ? 'del' : ''}" style="white-space:initial; " title="限购：${Tools.convertNumber(data.maxBuy)}">${data.name}${(is_limited || +data.maxBuy < 1000000) ? `<span class="gray fs12">/${data.maxBuy}</span>` : ''}${(data.sgzt && data.sgzt.includes('暂停')) ? `/${data.sgzt}` : ''}</span>
+            ${is_new ? '<span title="已经更新">🔥</span>' : ''}
+            ${CODES[data.code] && Object.keys(EMOJIS).map(emoji => {
+            return CODES[data.code][EMOJIS[emoji].key] == 1 ? `<span class="j-code-emoji-del" data-emoji="${emoji}" style="" title="${EMOJIS[emoji].title}">${emoji}</span>` : '';
+        }).join('') || ''}
+        `;
+        // 删除emoji
+        addEventListener(shadow, 'click', e => {
+            const emoji = e.target.getAttribute('data-emoji');
+            // console.log(code)
+            if (confirm(`确定取消${EMOJIS[emoji].title}吗?`)) {
+                Tools.setCustomCodes(this.code, { [EMOJIS[emoji].key]: 0 });
+                Tools.updateDatasTable();
+            }
+        }, '.j-code-emoji-del')
+        // 基金名称点击
+        addEventListener(shadow, 'click', e => {
+            compareCodes([this.code]);
+        }, '.j-code-name')
+    }
+}
+customElements.define('fund-name', FundName);
 // tab
 addEventListener($Content, 'click', e => {
     const $target = e.target.closest('.tab-label');
@@ -4983,7 +4782,7 @@ class BaiduStocks {
     }
 }
 const baiduStocks = new BaiduStocks();
-baiduStocks.init();
+// baiduStocks.init();
 
 // 行业板块图
 class IndustryBlockContainer {
@@ -4991,13 +4790,30 @@ class IndustryBlockContainer {
         this.$con = document.querySelector('.g-industry-block-container');
         this.fire = false;
         this.fireList = [];
-        this.fireList.push('CPO','存储芯片','锂矿','东数西算','稀土永磁','半导体','通信设备');
+        this.fireList.push('CPO', '存储芯片', '锂矿', '东数西算', '稀土永磁', '半导体', '通信设备', '电网设备', 'IT服务', '消费电子', '光模块');
         this.Datas = JSON.parse(customStorage.getItem('jijin.industry')) || {};
-        console.log(this.Datas);
+        // this.Datas1 = JSON.parse(customStorage.getItem('jijin.industry')) || {};
+        // Object.keys(this.Datas1).forEach(key => {
+        //     this.Datas1[key] = new TimeCache(3,this.Datas1[key]);
+        // });
+        // console.log(this.Datas1);
+        // const inductry = {};
+        // Object.keys(this.Datas1).forEach(key => {
+        //     inductry[key] = this.Datas1[key].toObject();
+        // });
+        // console.log(inductry);
+
     }
     storage() {
         // customStorage.setItem('jijin.baiduStocks', this.stocks);
-        customStorage.setItem('jijin.industry', JSON.stringify(this.Datas));
+
+        const inductry = {};
+        Object.keys(this.Datas).forEach(key => {
+            inductry[key] = getLatest(this.Datas[key], 3);
+        }
+        );
+        // console.log(inductry);
+        customStorage.setItem('jijin.industry', JSON.stringify(inductry));
     }
     async _fetchData(tt, dt, st = 'FLOW') {
         // 闭环tt,dt
@@ -5014,8 +4830,9 @@ class IndustryBlockContainer {
         })(tt, dt);
     }
     async fetchData(st = 'FLOW') {
+        console.log('fetchData', st);
         const arr = [];
-        ['0','001002', '001003'].forEach(tt => {
+        ['0', '001002', '001003'].forEach(tt => {
             ['zf', 'zjlr'].forEach(dt => {
                 arr.push(this._fetchData(tt, dt, dt == 'zf' ? 'zf' : 'FLOW'));
             });
@@ -5194,7 +5011,7 @@ class IndustryBlockContainer {
             const [data_2_days, index_2_days] = this.findIndustryData(datas_2_days, d.INDEXNAME);
             const [data_3_days, index_3_days] = this.findIndustryData(datas_3_days, d.INDEXNAME);
             // console.log(data_now)
-            if(this.fire && !this.fireList.find(item => item == d.INDEXNAME)) return '';
+            if (this.fire && !this.fireList.find(item => item == d.INDEXNAME)) return '';
             return `
                             <tr data-code="${d.INDEXCODE}" data-name="${d.INDEXNAME}">
                                 <td>${d.INDEXCODE}</td>
@@ -5219,7 +5036,11 @@ class IndustryBlockContainer {
 
         await this.renderHtml();
         // 交易时段心跳（自动启停） 5分钟刷新一次
-        StockMarket.startWatcher(this.fetchData.bind(this), 5 * 60 * 1000);
+        StockMarket.tick.on(() => {
+            console.log('tick');
+            this.fetchData();
+        });
+        StockMarket.tick.on(() => { console.log('tick') });
         // this.fetchData();
         // 非交易时间段判断是否刷新数据
         if (!await StockMarket.isTradingTime(new Date())) {
@@ -5276,30 +5097,36 @@ class IndustryBlockContainer {
         addEventListener(this.$con.querySelector('.toolbar-label'), 'click', e => {
             const target = e.target;
             target.classList.toggle('reb');
-            this.fire=target.classList.contains('reb');
+            this.fire = target.classList.contains('reb');
             this.updateTable();
         }, '.fire')
         // 右键菜单
-        new MyContextmenu([{title:'查看基金',callback:function(){
-            window.open(`https://fund.eastmoney.com/ztjj/#!curr/${this.code}-${this.name}`,'_blank');
-            this.hide();
-        }},{
-            title:"查看板块",
-            callback:function(){
+        new MyContextmenu([{
+            title: '查看基金', callback: function () {
+                window.open(`https://fund.eastmoney.com/ztjj/#!curr/${this.code}-${this.name}`, '_blank');
+                this.hide();
+            }
+        }, {
+            title: "查看板块",
+            callback: function () {
                 let data;
                 Object.values(BKZJ).forEach(bk => {
-                     if(!data)data = bk.find(item => {
+                    if (!data) data = bk.find(item => {
                         return item.name == this.name;
                     });
                 });
                 // console.log(data,BKZJ);
-                window.open(`https://data.eastmoney.com/bkzj/${data.code}.html`,'_blank');
+                window.open(`https://data.eastmoney.com/bkzj/${data.code}.html`, '_blank');
                 this.hide();
             }
-        }],this.$con,'.heatmap-grid tr',function(tr){
+        }], this.$con, '.heatmap-grid tr', function (tr) {
             this.code = tr.dataset.code;
             this.name = tr.dataset.name;
         })
     }
 }
 (new IndustryBlockContainer()).init();
+
+
+StockMarket.tick.start(5 * 60 * 1000);
+// stockMarket.tick.stop();

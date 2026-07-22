@@ -17,7 +17,13 @@
         <li><a href="/src/tampermonkey/jijin.htm">基金数据</a></li>
         <li><a href="/src/tampermonkey/shuqian.htm">书签</a></li>
         <li><a href="/src/tampermonkey/study.htm">学习</a></li>
-        <li><a href="/src/tampermonkey/foods.htm">美食</a></li>
+        <li><a href="/src/tampermonkey/foods.htm">美食</a></li> 
     </ul>
 </body>
 </html>
+<script>
+    // 如果网址不含有cpolar插入cpolar链接
+    if (window.location.href.indexOf('cpolar') === -1) {
+        document.querySelector('ul').innerHTML += '<li><a href="/api/bendi">访问国内仓库</a></li>';
+    }
+</script>
