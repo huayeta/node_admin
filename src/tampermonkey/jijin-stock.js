@@ -255,9 +255,9 @@ class StockMarket {
     let lastRun = 0;
     let interval = 30000;
 
-    async function fire() {
+    async function fire(fireTime) {
       for (const fn of fns) {
-        try { await fn(); } catch { /* 单个失败不影响其他 */ }
+        try { await fn(fireTime); } catch { /* 单个失败不影响其他 */ }
       }
     }
 
@@ -268,7 +268,7 @@ class StockMarket {
             const now = Date.now();
             const elapsed = now - lastRun;
             if (elapsed >= interval) {
-              await fire();
+              await fire(new Date(lastRun || now));
               lastRun = Date.now();
               try { localStorage?.setItem?.('__stockTickLastRun', String(lastRun)); } catch {}
               await StockMarket._sleep(interval);
@@ -501,6 +501,50 @@ export function getLatest(obj, n = 3) {
       acc[key] = obj[key];
       return acc;
     }, {});
+}
+
+/**
+ * 汇总多只基金的持仓数据，按股票代码聚合权重。
+ *
+ * 输入每只基金的持仓列表，输出每只股票的：
+ *   - 总权重（各基金占比之和）
+ *   - 持有基金数
+ *   - 平均权重
+ *   - 涉及基金列表
+ *
+ * @param {Array<{fundCode: string, holdings: Array<{code:string, name:string, pct:number}>}>} fundHoldingsList
+ * @returns {Array<{code:string, name:string, totalPct:number, fundCount:number, avgPct:number, funds:string[]}>}
+ *         按总权重降序排列
+ *
+ * @example
+ * const result = aggregateStockWeights([
+ *   { fundCode: '110011', holdings: [{ code: '600519', name: '贵州茅台', pct: 9.92 }] },
+ *   { fundCode: '110022', holdings: [{ code: '600519', name: '贵州茅台', pct: 8.45 }] },
+ * ]);
+ * // [{ code: '600519', name: '贵州茅台', totalPct: 18.37, fundCount: 2, avgPct: 9.19, funds: ['110011','110022'] }]
+ */
+export function aggregateStockWeights(fundHoldingsList) {
+  const agg = new Map();
+
+  for (const { fundCode, holdings } of fundHoldingsList) {
+    for (const { code, name, pct } of holdings) {
+      if (!agg.has(code)) {
+        agg.set(code, { code, name, totalPct: 0, fundCount: 0, funds: [] });
+      }
+      const entry = agg.get(code);
+      entry.totalPct += pct;
+      entry.fundCount++;
+      entry.funds.push(fundCode);
+    }
+  }
+
+  return [...agg.values()]
+    .map(entry => ({
+      ...entry,
+      totalPct: Math.round(entry.totalPct * 100) / 100,
+      avgPct: Math.round((entry.totalPct / entry.fundCount) * 100) / 100,
+    }))
+    .sort((a, b) => b.totalPct - a.totalPct);
 }
 
 export default StockMarket;

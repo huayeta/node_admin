@@ -3,7 +3,7 @@
 // https://kouchao.github.io/TiantianFundApi/apis/ 所有api信息
 // 更新的话先 cd E:\work\TiantianFundApi-main 然后npm run start
 
-import StockMarket, { TimeCache, getLatest } from './jijin-stock.js';
+import StockMarket, { TimeCache, getLatest, aggregateStockWeights } from './jijin-stock.js';
 import BKZJ from './jijin-bkzj.js';
 // console.log(TimeCache);
 class CustomStorage {
@@ -765,6 +765,30 @@ Object.assign(Tools, {
         // console.log({count,sum})
         return { count, sum, max, num };
     },
+    updateStockWeights: async (codes) => {
+        //更新重仓股票列表
+        let stockCodesWeight = [];
+        codes.forEach(code => {
+            if (DATAS[code] && DATAS[code].assetPosition && DATAS[code].assetPosition.fundStocks && DATAS[code].assetPosition.fundStocks.length > 0) {
+                const datas = DATAS[code].assetPosition.fundStocks;
+                const holdings = [];
+                datas.forEach(item => {
+                    holdings.push({ code: item.GPDM, name: item.GPJC, pct: +item.JZBL });
+                })
+                stockCodesWeight.push({ fundCode: code, holdings });
+            }
+        });
+        // console.log(stockCodesWeight);
+        const aggregate = aggregateStockWeights(stockCodesWeight).slice(0, 10);
+        // console.log(aggregate);
+        const aggregatePct = await Tools.fetch('mySinaStock', { codes: aggregate.map(item => item.code) });
+        // console.log(aggregatePct);
+        const obj = {};
+        aggregatePct.data.forEach(item => {
+            obj[item.rawCode.slice(-6)] = item;
+        })
+        document.querySelector('.g-stock-list').innerHTML = '重仓股票：' + aggregate.map(item => `<span class="mr10 mb5">${item.name}(${item.code}) ${+obj[item.code].changePct>0?`<span class="red">${+obj[item.code].changePct}%↑</span>`:`<span class="green">${+obj[item.code].changePct}%↓</span>`}：${item.avgPct}%</span>`).join('');
+    },
     updateDatasTable: () => {
         let codes = Object.values(DATAS);
         if (SORT.day && SORT.sort != 0) {
@@ -775,7 +799,7 @@ Object.assign(Tools, {
 
         Tools.setTable(Tools.getTable(codes));
 
-        // 更新同花顺估值涨跌
+        // 更新基金估值涨跌个数
         const nowCodes = Tools.getNowCodes();
         const now_code_dp = { '+': 0, '-': 0 };
         nowCodes.forEach(code => {
@@ -837,6 +861,9 @@ Object.assign(Tools, {
         }
         // document.querySelector('.j-classify-btn-group').innerHTML = Object.keys(classification).sort((a, b) => classify_dp[b]?.['+'] - classify_dp[a]?.['+'] ?? 0).map(key => (`<button class="mr10 mb10 ${SORT.classify == key ? 'reb' : ''}" value="${key}"><span>${['1', '2', '9', '10', '12','17', '18', '24'].includes(key) ? '🔥' : ''}${classification[key]}</span>${classify_dp[key] ? `<span class="red ml5">${classify_dp[key]['+']}</span>,<span class="green">${classify_dp[key]['-']}</span>` : ''}</button>`)).join('') 
         document.querySelector('.j-classify-btn-group').innerHTML = (getClassifySort(classify_filter_arr) + `<br>` + getClassifySort(Object.keys(classification).filter(key => !classify_filter_arr.includes(key))));
+
+        // 更新重仓股票列表
+        Tools.updateStockWeights(nowCodes);
     },
     storageDatas: async () => {
         customStorage.setItem('jijin.datas', DATAS);
@@ -1739,6 +1766,7 @@ Object.assign(Tools, {
                                                                                     <!-- <td><fund-valuation code="${data.code}" delay="${increment * 1000}" /></td> -->
                                                                                     <td style="position:relative;">
                                                                                         <fund-valuation code="${data.code}" type="ths" class="j-valuation-ths-text" style="position:relative;z-index:1;"></fund-valuation>
+                                                                                        <!-- <img src="https://image.sinajs.cn/newchart/v5/fundpre/min_s/${data.code}.gif" style="position:absolute;top:5px;left:5px;right:5px;bottom:5px;width:86%;opacity:0.5;z-index:0;" /> -->
                                                                                         <fund-valuation-scaling-echarts code="${data.code}" style="position:absolute;top:0px;left:10px;opacity:0.3;z-index:0;" ></fund-valuation-scaling-echarts>
                                                                                     </td>
                                                                                     ${total_arr.map(total => {
@@ -1970,6 +1998,7 @@ Object.assign(Tools, {
             <div class="j-hj-gn"></div>
             <div class="j-hj-gj"></div>
             <div class="j-classify-btn-group"></div>
+            <div class="g-stock-list mb10" style="background-color:rgb(240,240,240);padding:10px;border-radius:5px;"></div>
             <div class="g-table"></div>
             <div class="g-con"></div>
             <div class="g-industry-block-container" style="margin:15px 0;"></div>
@@ -2262,14 +2291,15 @@ addEventListener($table, 'click', (e) => {
     // console.log(e.target.code,e)
     const code = e.target.getAttribute('code');
     myAlert.data = code;
-    myAlert.show(`<fund-valuation-echarts code="${code}" />`);
+    myAlert.show(`<img src="https://image.sinajs.cn/newchart/v5/fundpre/min_s/${code}.gif" style="width:100%;height:100%;" />`);
+    // myAlert.show(`<fund-valuation-echarts code="${code}" />`);
 }, '.j-valuation-ths-text')
 
 // 新浪估值查询
 // 交易时段心跳（自动启停） 5分钟刷新一次
 class SinaFundValuationFetcher {
     constructor() {
-        this.storageKey = 'fund_last_fetch_time';
+        // this.storageKey = 'fund_last_fetch_time';
     }
     async fetchValuation(codes) {
         const response = await Tools.fetch('mySinaFundValuation', { codes: codes });
@@ -2278,7 +2308,7 @@ class SinaFundValuationFetcher {
         }
         const data = response.data;
         // 请求成功后记录当前时间戳
-        localStorage.setItem(this.storageKey, Date.now().toString());
+        // localStorage.setItem(this.storageKey, Date.now().toString());
         // console.log('最新数据', data);
         // 更新你的 UI
         // 假设返回格式是数组
@@ -2307,9 +2337,12 @@ class SinaFundValuationFetcher {
     }
 }
 const sinaFetcher = new SinaFundValuationFetcher();
-StockMarket.tick.on(() => {
+StockMarket.tick.on((lastFireTime) => {
     console.log('sina tick fund valuation');
-    sinaFetcher.fetchValuation(Tools.getNowCodes());
+    sinaFetcher.fetchValuation(Tools.getAllStockCodes());
+
+    // 更新重仓股票
+    Tools.updateStockWeights(Tools.getNowCodes());
 });
 
 
