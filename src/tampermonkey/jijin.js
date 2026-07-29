@@ -3,7 +3,7 @@
 // https://kouchao.github.io/TiantianFundApi/apis/ 所有api信息
 // 更新的话先 cd E:\work\TiantianFundApi-main 然后npm run start
 
-import StockMarket, { TimeCache, getLatest, aggregateStockWeights } from './jijin-stock.js';
+import StockMarket, { TimeCache, getLatest, aggregateStockWeights, toSinaSymbol } from './jijin-stock.js';
 import BKZJ from './jijin-bkzj.js';
 // console.log(TimeCache);
 class CustomStorage {
@@ -781,13 +781,13 @@ Object.assign(Tools, {
         // console.log(stockCodesWeight);
         const aggregate = aggregateStockWeights(stockCodesWeight).slice(0, 10);
         // console.log(aggregate);
-        const aggregatePct = await Tools.fetch('mySinaStock', { codes: aggregate.map(item => item.code) });
+        const aggregatePct = await Tools.fetch('myQQStock', { codes: aggregate.map(item => item.code) });
         // console.log(aggregatePct);
         const obj = {};
         aggregatePct.data.forEach(item => {
-            obj[item.rawCode.slice(-6)] = item;
+            obj[item.code] = item;
         })
-        document.querySelector('.g-stock-list').innerHTML = '重仓股票：' + aggregate.map(item => `<span class="mr10 mb5">${item.name}(${item.code}) ${+obj[item.code].changePct>0?`<span class="red">${+obj[item.code].changePct}%↑</span>`:`<span class="green">${+obj[item.code].changePct}%↓</span>`}：${item.avgPct}%</span>`).join('');
+        document.querySelector('.g-stock-list').innerHTML = '重仓股票：' + aggregate.map(item => `<span class="mr10 mb5"><a href="https://quote.eastmoney.com/${toSinaSymbol(item.code).includes('hk')?'hk/':''}${item.code}.html" target="_blank">${item.name}(${item.code}) </a>${+obj[item.code]?.changePct>0?`<span class="red">${+obj[item.code]?.changePct}%↑</span>`:`<span class="green">${+obj[item.code]?.changePct}%↓</span>`}：${item.avgPct}%</span>`).join('');
     },
     updateDatasTable: () => {
         let codes = Object.values(DATAS);

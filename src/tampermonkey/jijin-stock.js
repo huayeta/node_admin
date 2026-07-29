@@ -547,4 +547,32 @@ export function aggregateStockWeights(fundHoldingsList) {
     .sort((a, b) => b.totalPct - a.totalPct);
 }
 
+/**
+ * 将股票代码转为新浪行情 API 的交易所前缀格式。
+ *
+ * 规则：
+ *   已带前缀（hk/rt_hk/sh/sz/bj） → 原样返回
+ *   5 位数字 → hk（港股）
+ *   8/4/920 开头 → bj（北交所）
+ *   5/6/9 开头   → sh（上海，含科创板 688）
+ *   0/3 开头     → sz（深圳，含创业板 300）
+ *
+ * @param {string} code 股票代码（纯数字或已带前缀）
+ * @returns {string} 带前缀的完整代码，如 "sh600519"
+ *
+ * @example
+ * toSinaSymbol('600519')  // 'sh600519'
+ * toSinaSymbol('000858')  // 'sz000858'
+ * toSinaSymbol('920037')  // 'bj920037'
+ * toSinaSymbol('01801')   // 'hk01801'
+ * toSinaSymbol('hk00700') // 'hk00700'
+ */
+export function toSinaSymbol(code) {
+  if (/^(hk|rt_hk|us|bj|sh|sz)/i.test(code)) return code;
+  if (/^\d{5}$/.test(code)) return `hk${code}`;
+  if (/^(8|4|920)/.test(code)) return `bj${code}`;
+  if (/^[569]/.test(code)) return `sh${code}`;
+  return `sz${code}`;
+}
+
 export default StockMarket;
