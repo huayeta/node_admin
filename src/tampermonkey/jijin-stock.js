@@ -3,7 +3,8 @@
  *
  * 功能：
  *   StockMarket.isTradingTime([now])          — 当前是否在交易时段
- *   StockMarket.isDataFresh(update, [now])    — 数据是否仍有效
+ *   StockMarket.isInTradingWindow([now])      — 是否在交易窗口期（含收盘后缓冲，供心跳系统）
+ *   StockMarket.isDataFresh(update)          — 数据是否仍有效（以当天为参照）
  *   StockMarket.isHoliday(date)               — 是否为非交易日
  *   StockMarket.isTradingDay(date)            — 是否为交易日
  *   StockMarket.getPrevTradingDay(date)       — 上一个交易日
@@ -160,38 +161,37 @@ class StockMarket {
   }
 
   /**
-   * 判断数据是否仍为最新（基于更新时间）。
+   * 判断数据是否仍为最新（基于更新时间，以当天为参照，无需传 now）。
    *
    * 规则：
-   *   正在交易       → 今天或上一交易日 update 的数据有效
-   *   交易日         → 今日 update≤15:00 有效
-   *   非交易日       → 上一交易日 update≤15:00 有效
+   *   updateTime 在上一交易日 15:00 前                → true
+   *   updateTime 在上一交易日 15:00 后 ~ 今日 9:30 前  → false
+   *   updateTime 在今日 9:30 及之后：
+   *     今日是交易日 且 updateTime 在交易时间内 → true
+   *     否则（今日非交易日 / 不在交易时间内）   → false
    *
    * @param {Date|string} updateTime - 数据更新时间
-   * @param {Date|string} [now=new Date()] - 当前时间
    * @returns {Promise<boolean>}
    */
-  static async isDataFresh(updateTime, now) {
-    now = now ? new Date(now) : new Date();
+  static async isDataFresh(updateTime) {
     updateTime = new Date(updateTime);
-
+    const today = new Date();
     const upMin = updateTime.getHours() * 100 + updateTime.getMinutes();
+    const prevDay = await this.getPrevTradingDay(today);
 
-    // 正在交易 → 数据必须是今天或上一交易日 15:00 前的
-    if (await this.isTradingTime(now)) {
-      const tradingDate = await this.getCurrentTradingDate(now);
-      const updateDate = this._formatDate(updateTime);
-      return updateDate === tradingDate && upMin <= 1500;
+    // 上一交易日 15:00 前 → 有效
+    if (this.isSameDay(updateTime, prevDay) && upMin <= 1500) return true;
+
+    // 今日 9:30 及之后
+    if (this.isSameDay(updateTime, today) && upMin >= 930) {
+      // 今日非交易日 → 无效
+      if (!(await this.isTradingDay(today))) return false;
+      // 今日是交易日 → 交易时间内有效
+      return await this.isTradingTime(updateTime);
     }
 
-    // 交易日 → 今天下午三点前的数据有效
-    if (await this.isTradingDay(now)) {
-      return this.isSameDay(updateTime, now) && upMin <= 1500;
-    }
-
-    // 非交易日 → 上一个交易日下午三点前的数据有效
-    const prevDay = await this.getPrevTradingDay(now);
-    return this.isSameDay(updateTime, prevDay) && upMin <= 1500;
+    // 其余（上一交易日 15:00 后、今日 9:30 前、更早日期）→ 无效
+    return false;
   }
 
   /**

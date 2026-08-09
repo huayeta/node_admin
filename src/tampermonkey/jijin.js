@@ -787,7 +787,7 @@ Object.assign(Tools, {
         aggregatePct.data.forEach(item => {
             obj[item.code] = item;
         })
-        document.querySelector('.g-stock-list').innerHTML = '重仓股票：' + aggregate.map(item => `<span class="mr10 mb5"><a href="https://quote.eastmoney.com/${toSinaSymbol(item.code).includes('hk')?'hk/':''}${item.code}.html" target="_blank">${item.name}(${item.code}) </a>${+obj[item.code]?.changePct>0?`<span class="red">${+obj[item.code]?.changePct}%↑</span>`:`<span class="green">${+obj[item.code]?.changePct}%↓</span>`}：${item.avgPct}%</span>`).join('');
+        document.querySelector('.g-stock-list').innerHTML = '重仓股票：' + aggregate.map(item => `<span class="mr10 mb5"><a href="https://quote.eastmoney.com/${toSinaSymbol(item.code).includes('hk') ? 'hk/' : ''}${item.code}.html" target="_blank">${item.name}(${item.code}) </a>${+obj[item.code]?.changePct > 0 ? `<span class="red">${+obj[item.code]?.changePct}%↑</span>` : `<span class="green">${+obj[item.code]?.changePct}%↓</span>`}：${item.avgPct}%</span>`).join('');
     },
     updateDatasTable: () => {
         let codes = Object.values(DATAS);
@@ -1206,8 +1206,8 @@ Object.assign(Tools, {
                 fundboods: fundInverstPosition.fundboods,
             }
             // 计算债权涨跌幅
-            const fundDiff = await Tools.countDp(assetPosition.fundStocks, assetPosition.fundboods);
-            Object.assign(assetPosition, fundDiff);
+            // const fundDiff = await Tools.countDp(assetPosition.fundStocks, assetPosition.fundboods);
+            // Object.assign(assetPosition, fundDiff);
             // 获得债权的信息
             // const { fundboods } = assetPosition;
             // if (fundboods && fundboods.length > 0) {
@@ -1313,25 +1313,27 @@ Object.assign(Tools, {
         // 计算出股票的涨跌
         const fundStocksDiff = {};
         if (fundStocks && fundStocks.length > 0) {
-            const secids = [];
-            fundStocks.forEach(fund => {
-                secids.push(`${fund.NEWTEXCH}.${fund.GPDM}`);
-            })
+            // const secids = [];
+            // fundStocks.forEach(fund => {
+            //     secids.push(`${fund.NEWTEXCH}.${fund.GPDM}`);
+            // })
             // const { data } = await Tools.fetch('ulist', { secids: secids.join(',') });
             // if (data && data.diff && data.diff.length > 0) {
             //     data.diff.forEach(item => {
             //         fundStocksDiff[item['f12']] = item;
             //     })
             // }
+
+            const codes = fundStocks.map(fund => fund.GPDM);
+            const weights = (await Tools.fetch('myQQStock', { codes: codes.join(',') })).data;
+            weights.forEach(item => {
+                fundStocksDiff[item.code] = item;
+            });
         }
         // 计算股票的涨幅跟持仓
-        let gprice = 0;
         let stockce = 0;
         fundStocks && fundStocks.forEach(data => {
             stockce += Number(data['JZBL']);
-            if (fundStocksDiff[data.GPDM] && Tools.isNumber(fundStocksDiff[data.GPDM]['f2']) && Tools.isNumber(fundStocksDiff[data.GPDM]['f3'])) {
-                gprice += ((Number(fundStocksDiff[data.GPDM]['f2']) * Number(fundStocksDiff[data.GPDM]['f3']) * Number(data['JZBL'])) / 10000)
-            }
         })
 
         // 计算出债权的涨跌
@@ -1349,23 +1351,17 @@ Object.assign(Tools, {
             // }
         }
         // 计算出债权的涨幅和持仓
-        let price = 0;
         let boodce = 0;
         fundboods && fundboods.forEach(data => {
             boodce += Number(data['ZJZBL']);
-            if (fundboodsDiff[data.ZQDM] && Tools.isNumber(fundboodsDiff[data.ZQDM]['f2']) && Tools.isNumber(fundboodsDiff[data.ZQDM]['f3'])) {
-                price += ((Number(fundboodsDiff[data.ZQDM]['f2']) * Number(fundboodsDiff[data.ZQDM]['f3']) * Number(data['ZJZBL'])) / 10000)
-            }
         })
         return {
             fundStocksDiff,
             fundStocksDp: {
-                gprice: gprice.toFixed(4),
                 stockce,
             },
             fundboodsDiff,
             fundboodsDp: {
-                price: price.toFixed(4),
                 boodce
             },
             updateTime: Tools.getTime()
@@ -1939,7 +1935,7 @@ Object.assign(Tools, {
                 <div class="m-search m-form">
                     <input class="search_input j-code-ipt" type="text" placeholder="债权代码" />
                     <span class="j-code-name gray" style="margin:0 5px;"></span>
-                    <button class="search_btn reb j-code-add" style="margin-left:0px">添加债权</button>
+                    <button class="search_btn reb j-code-add" style="margin-left:0px">添加基金</button>
                     <button class="search_btn green j-code-combination-add" style="margin-left:10px">添加组合</button>
                     <button class="search_btn j-code-updata" style="margin-left:10px">更新债权</button>
                     <button class="search_btn j-code-combination-updata" style="margin-left:10px">更新组合</button>
@@ -2291,7 +2287,7 @@ addEventListener($table, 'click', (e) => {
     // console.log(e.target.code,e)
     const code = e.target.getAttribute('code');
     myAlert.data = code;
-    myAlert.show(`<img src="https://image.sinajs.cn/newchart/v5/fundpre/min_s/${code}.gif" style="width:100%;height:100%;" />`);
+    myAlert.show(`<img src="https://image.sinajs.cn/newchart/v5/fundpre/min_s/${code}.gif" style="width:500px;" />`);
     // myAlert.show(`<fund-valuation-echarts code="${code}" />`);
 }, '.j-valuation-ths-text')
 
@@ -2589,21 +2585,26 @@ addEventListener($table, 'click', e => {
         // 联接股票情况
         const fundStocks = Data.ljjj.assetPosition.fundStocks;
         const fundStocksDiff = Data.ljjj.assetPosition.fundStocksDiff;
-        const { gprice, stockce } = Data.ljjj.assetPosition.fundStocksDp;
+        const fundStocksDp = Data.ljjj.assetPosition.fundStocksDp || {};
 
         if (fundStocks) {
             str += `
                 <div style="margin:0 10px;">
                     <table>
                         <thead>
-                            <tr><th>联接代码</th><th>联接股票名称</th><th>价格<p class="fs12 fwn ${gprice > 0 ? 'red' : gprice < 0 ? 'green' : ''}" style="margin-top:-8px;">${gprice}</p></th><th>持仓占比<p class="gray fs12 fwn" style="margin-top:-8px;">${stockce.toFixed(2)}%</p></th></tr>
+                            <tr>
+                                <th>联接代码</th>
+                                <th>联接股票名称</th>
+                                <th>涨跌</th>
+                                <th>持仓占比${fundStocksDp.stockce != 0 ? `<p class="gray fs12 fwn" style="margin-top:-8px;">${fundStocksDp.stockce.toFixed(2)}%</p>` : ''}</th>
+                            </tr>
                         </thead>
                         <tbody>
                             ${fundStocks.map(data => `
                                 <tr>
                                     <td>${data['GPDM']}</td>
                                     <td>${data['GPJC']}</td>
-                                    <td class="${(fundStocksDiff[data.GPDM] && +fundStocksDiff[data.GPDM]['f3'] > 0) ? 'red' : (fundStocksDiff[data.GPDM] && +fundStocksDiff[data.GPDM]['f3'] < 0) ? 'green' : ''}">${fundStocksDiff[data.GPDM] ? `${fundStocksDiff[data.GPDM]['f2']}/${fundStocksDiff[data.GPDM]['f3']}%` : ''}</td>
+                                    <td class="${(fundStocksDiff[data.GPDM] && +fundStocksDiff[data.GPDM]['changePct'] > 0) ? 'red' : (fundStocksDiff[data.GPDM] && +fundStocksDiff[data.GPDM]['changePct'] < 0) ? 'green' : ''}">${fundStocksDiff[data.GPDM] ? `${(fundStocksDiff[data.GPDM]['changePct']).toFixed(2)}%` : ''}</td>
                                     <td>${data['JZBL']}%</td>
                                 </tr>
                             `).join('')}
@@ -2617,45 +2618,58 @@ addEventListener($table, 'click', e => {
     // 股票情况
     const fundStocks = Data.assetPosition.fundStocks;
     const fundStocksDiff = Data.assetPosition.fundStocksDiff;
-    const { gprice, stockce } = Data.assetPosition.fundStocksDp;
+    const fundStocksDp = Data.assetPosition.fundStocksDp || {};
 
     if (fundStocks) {
         str += `
             <div style="margin:0 10px;">
                 <table>
                     <thead>
-                        <tr><th>股票代码</th><th>股票名称</th><th>价格<p class="fs12 fwn ${gprice > 0 ? 'red' : gprice < 0 ? 'green' : ''}" style="margin-top:-8px;">${gprice}</p></th><th>持仓占比<p class="gray fs12 fwn" style="margin-top:-8px;">${stockce.toFixed(2)}%</p></th></tr>
+                        <tr>
+                            <th>股票代码</th>
+                            <th>股票名称</th>
+                            <th>涨跌</th>
+                            <th>持仓占比${fundStocksDp.stockce != 0 ? `<p class="gray fs12 fwn" style="margin-top:-8px;">${fundStocksDp.stockce.toFixed(2)}%</p>` : ''}</th>
+                            </tr>
                     </thead>
                     <tbody>
                         ${fundStocks.map(data => `
                             <tr>
                                 <td>
-                                    <a href="https://gushitong.baidu.com/stock/ab-${data['GPDM']}" target="_blank" class="fat">${data['GPDM']}</a>
+                                    <!-- <a href="https://gushitong.baidu.com/stock/ab-${data['GPDM']}" target="_blank" class="fat">${data['GPDM']}</a> -->
+                                    <a href="https://quote.eastmoney.com/${toSinaSymbol(data.GPDM).includes('hk') ? 'hk/' : ''}${data.GPDM}.html" target="_blank" class="fat">${data['GPDM']}</a>
                                 </td>
                                 <td style="line-height:1;"><div><a class="fat" href="https://www.iwencai.com/unifiedwap/result?tid=stockpick&qs=box_main_ths&w=${data['GPJC']}" target="_blank">${data['GPJC']}</a></div><span class="u-box-1" style="margin-top:4px;">${data['INDEXNAME']}</span></td>
-                                <td class="${(fundStocksDiff[data.GPDM] && +fundStocksDiff[data.GPDM]['f3'] > 0) ? 'red' : (fundStocksDiff[data.GPDM] && +fundStocksDiff[data.GPDM]['f3'] < 0) ? 'green' : ''}">${fundStocksDiff[data.GPDM] ? `${fundStocksDiff[data.GPDM]['f2']}/${fundStocksDiff[data.GPDM]['f3']}%` : ''}</td>
+                                <td class="${(fundStocksDiff[data.GPDM] && +fundStocksDiff[data.GPDM]['changePct'] > 0) ? 'red' : (fundStocksDiff[data.GPDM] && +fundStocksDiff[data.GPDM]['changePct'] < 0) ? 'green' : ''}">${fundStocksDiff[data.GPDM] ? `${fundStocksDiff[data.GPDM]['changePct']}%` : ''}</td>
                                 <td>${data['JZBL']}%</td>
                             </tr>
                         `).join('')}
                     </tbody>
                 </table>
             </div>
-        `
+        `;
     }
     // 债权情况
     const fundboods = Data.assetPosition.fundboods;
     const fundboodsDiff = Data.assetPosition.fundboodsDiff;
-    const { price, boodce } = Data.assetPosition.fundboodsDp;
+    const fundboodsDp = Data.assetPosition.fundboodsDp || {};
 
     if (fundboods) {
         str += `
             <div style="margin:0 10px;">
                 <table>
                     <thead>
-                        <tr><th>债权代码</th><th>债权名称</th><th>价格${price != 0 ? `<p class="fs12 fwn ${price > 0 ? 'red' : price < 0 ? 'green' : ''}" style="margin-top:-8px;">${price}</p>` : ''}</th><th>持仓占比<p class="gray fs12 fwn" style="margin-top:-8px;">${boodce.toFixed(2)}%</p></th><th>债权类型</th><th>债权标签</th></tr>
+                        <tr>
+                            <th>债权代码</th>
+                            <th>债权名称</th>
+                            <th>价格${fundboodsDp.price != 0 ? `<p class="fs12 fwn ${fundboodsDp.price > 0 ? 'red' : fundboodsDp.price < 0 ? 'green' : ''}" style="margin-top:-8px;">${fundboodsDp.price}</p>` : ''}</th>
+                            <th>持仓占比${fundboodsDp.boodce != 0 ? `<p class="gray fs12 fwn" style="margin-top:-8px;">${fundboodsDp.boodce.toFixed(2)}%</p>` : ''}</th>
+                            <th>债权类型</th>
+                            <th>债权标签</th>
+                        </tr>
                     </thead>
                     <tbody>
-                        ${fundboods.map(data => `<tr><td>${data['ZQDM']}</td><td>${data['ZQMC']}</td><td class="${(fundboodsDiff[data.ZQDM] && +fundboodsDiff[data.ZQDM]['f3'] > 0) ? 'red' : (fundboodsDiff[data.ZQDM] && +fundboodsDiff[data.ZQDM]['f3'] < 0) ? 'green' : ''}">${fundboodsDiff[data.ZQDM] ? `${fundboodsDiff[data.ZQDM]['f2']}/${fundboodsDiff[data.ZQDM]['f3']}%` : ''}</td><td>${data['ZJZBL']}%</td><td>${{ '1': '信用债', '2': '利率债', '3': '可转债', '4': '其他', '5': '同业存单' }[data.BONDTYPE]}</td><td>${BONDS[data['ZQDM']] && BONDS[data['ZQDM']].map(label => `<span class="u-box mr5">${label}</span>`).join('') || ''}</td></tr>`).join('')}
+                        ${fundboods.map(data => `<tr><td>${data['ZQDM']}</td><td>${data['ZQMC']}</td><td class="${(fundboodsDiff[data.ZQDM] && +fundboodsDiff[data.ZQDM]['changePct'] > 0) ? 'red' : (fundboodsDiff[data.ZQDM] && +fundboodsDiff[data.ZQDM]['changePct'] < 0) ? 'green' : ''}">${fundboodsDiff[data.ZQDM] ? `${fundboodsDiff[data.ZQDM]['changePct']}%` : ''}</td><td>${data['ZJZBL']}%</td><td>${{ '1': '信用债', '2': '利率债', '3': '可转债', '4': '其他', '5': '同业存单' }[data.BONDTYPE]}</td><td>${BONDS[data['ZQDM']] && BONDS[data['ZQDM']].map(label => `<span class="u-box mr5">${label}</span>`).join('') || ''}</td></tr>`).join('')}
                     </tbody>
                 </table>
             </div>
@@ -2669,6 +2683,14 @@ addEventListener($table, 'click', e => {
             Tools.upDateFundDiff(Data.code).then(res => {
                 e.target.click();
             })
+        })
+        // 判断是否需要更新
+        StockMarket.isDataFresh(Data.assetPosition.updateTime).then(isFresh => {
+            if (isFresh) {
+                Tools.upDateFundDiff(Data.code).then(res => {
+                    e.target.click();
+                })
+            }
         })
     });
 }, '.j-code-asset-alert')
@@ -2684,18 +2706,24 @@ addEventListener($table, 'click', e => {
 addEventListener($form, 'click', async e => {
     const $btn = e.target;
     if ($btn.ing == 1) return;
-    $btn.ing = 1;
-    $btn.innerHTML = '正在添加';
     const code = $codeIpt.value;
-    await Tools.getCode(code);
+    const arr = code.split(',');
+    if (arr.length == 0) return;
+    $btn.ing = 1;
+    const codes = arr.map(item => item.trim());
+    for (let i = 0; i < codes.length; i++) {
+        const code = codes[i];
+        $btn.innerHTML = `正在添加${code}(${i + 1}/${codes.length})`;
+        await Tools.getCode(code);
+    }
     $codeIpt.value = '';
     alert('添加成功');
     $btn.ing = 0;
-    $btn.innerHTML = '添加债权';
+    $btn.innerHTML = '添加基金';
     // 开始筛选
     // Tools.setCustomSort({ name: code });
     const $codeNameFilter = document.querySelector('.j-code-name-ipt');
-    $codeNameFilter.value = code;
+    $codeNameFilter.value = arr[0];
     Tools.dispatchEvent($codeNameFilter, 'input');
     // window.location.reload();
     Tools.updateDatasTable();
@@ -3197,7 +3225,8 @@ class Contextmenu {
                 <div class="context-menu-item">点击查询✅</div>
                 <div class="context-menu-item">更新基金🔃</div>
                 <div class="context-menu-item">更新估值🔃</div>
-                <div class="context-menu-item">更新债权🔃</div>
+                <!-- <div class="context-menu-item">更新债权🔃</div> -->
+                <div class="context-menu-item">查看股票✅</div>
                 <div class="context-menu-item">删除基金🔃</div>
                 <div class="context-menu-item">更新定投🔃</div>
                 <div class="context-menu-item">显示代码🔻</div>
@@ -3299,6 +3328,10 @@ class Contextmenu {
         if (con.includes('更新债权')) {
             await Tools.getBondInfosByData(Data);
             alert('更新完成');
+            this.hide();
+        }
+        if (con.includes('查看股票')) {
+            $table.querySelector('body tr[data-code="' + code + '"] .j-code-asset-alert').click();
             this.hide();
         }
         if (con.includes('删除基金')) {
@@ -4054,7 +4087,7 @@ class FundName extends HTMLElement {
         if (data.maxBuy && +data.maxBuy <= 100000) {
             is_limited = true;
         }
-        // 判断是否更新
+        // 判断是否已经更新
         let is_new = false;
         if (new Date().getDate() == new Date(data.netWorthDate).getDate()) {
             is_new = true;
@@ -4202,620 +4235,6 @@ class MyContextmenu {
         this.arr[index]?.callback.call(this, $item);
     }
 }
-
-// const Menu = new Contextmenu();
-class BaiduStocks {
-    constructor() {
-        const Stocks = customStorage.getItem('jijin.stocks') || {};
-        this.stocks = Stocks?.stocks || {};
-        this.day = Tools.getTime('yyyy-mm-dd');
-        this.$con = document.querySelector('.g-baidu-stocks');
-        this.now_day = Tools.getTime('yyyy-mm-dd');
-        this.up_stocks = Stocks?.up_stocks || {};
-
-        console.log(Stocks);
-
-        // 如果this.stocks大于5个就取最近的5个
-        const max = 15;
-        if (Object.keys(this.stocks).length > max) {
-            const keys = Object.keys(this.stocks);
-            keys.forEach(key => {
-                if (key < keys[keys.length - max]) {
-                    delete this.stocks[key];
-                }
-            })
-        }
-
-        // delete this.stocks['2025-07-02'].season['300118']
-        // delete this.stocks['2025-07-02'].season['600876']
-        // delete this.stocks['2025-07-02'].season['688303']
-        // this.storage();
-
-        // Object.keys(this.stocks).forEach(day=>{
-        //     const obj = this.stocks[day];
-        //     // console.log(obj.stocks)
-        //     obj.stocks.forEach((stock,index)=>{
-        //         // const {first,second} = stock;
-        //         // this.stocks[day].stocks[index].firstIndustry=first;
-        //         // this.stocks[day].stocks[index].secondIndustry=second;
-        //         delete this.stocks[day].stocks[index].first;
-        //         delete this.stocks[day].stocks[index].second;
-        //     })
-
-        // })
-        // // console.log(this.stocks)
-        // customStorage.setItem('jijin.baiduStocks', this.stocks);
-    }
-    async getrelatedblock(code) {
-        // 获取股票的相关行业 https://finance.pae.baidu.com/api/getrelatedblock?stock=%7B%22market%22:%22ab%22,%22type%22:%22stock%22,%22code%22:%22000632%22%7D&finClientType=pc
-        const url = `https://finance.pae.baidu.com/api/getrelatedblock?stock=%7B%22market%22:%22ab%22,%22type%22:%22stock%22,%22code%22:%22${code}%22%7D&finClientType=pc`;
-        const result = await Tools.fetch('http', { url });
-        return result;
-    }
-    async getSeason(name, Hexin) {
-        // 获取股票的涨停原因
-        const result = await Tools.fetch('ansStock', { name, 'Hexin-V': Hexin })
-        // console.log(result.data.answer[0].txt[0].content.components[5].data.datas);
-        const datas = result.data.answer[0].txt[0].content.components?.[5]?.data?.datas;
-        // console.log(result1)
-        return datas;
-    }
-    async getStockKline(code, exchange) {
-        // 计算这只股票最近10天的涨跌情况
-        // let type;
-        // switch (exchange) {
-        //     case 'SZ':
-        //         type = 0;
-        //         break;
-        //     case 'SH':
-        //         type = 1;
-        //         break;
-        //     default:
-        //         type = 0;
-        //         break;
-        // }
-        // const dps = await Tools.fetch('stockKline', { code: code, type: type, klt: 101, lmt: 10, fqt: 1, end: Tools.getTime('yyyymmdd') });
-        // const klines = dps.data.klines.map(kline => {
-        //     const arr = kline.split(',');
-        //     return {
-        //         date: arr[0],
-        //         rate: arr[8]
-        //     }
-        // });
-
-        const detailDay = await Tools.fetch('baiduDetailDay', { code });
-        // console.log(detailDay)
-        // console.log(detailDay.Result.newMarketData.marketData);
-        let klines = [];
-        detailDay.Result.newMarketData.marketData.split(';').slice(-10).forEach(day => {
-            // console.log(day)
-            const item = day.split(',');
-            klines.push({ date: item[1], rate: item[9] });
-        })
-        // console.log(klines);
-
-        return klines;
-    }
-    async pullStocks(page = 0, cb = () => { }) {
-
-        // const ranks = await Tools.fetch('baiduRank', { index: page });
-        const ranks = await Tools.fetch('http', { url: `https://finance.pae.baidu.com/sapi/v1/ranks?bizType=stock_rank&category=undefined&sortKey=&sortType=&market=ab&pn=${page}&rn=20&style=tablelist&finClientType=pc` })
-        const lists = ranks.Result.list.body;
-        // console.log(lists);
-        const arr = [];
-        let isToBottom = false;
-        for (const [index, body] of lists.entries()) {
-            // console.log(index,body)
-            const stock = { name: body.name, code: body.code };
-
-            const rate = parseFloat(body.pxChangeRate.replace(/[^0-9.-]/g, ''));
-            if (rate < 9) {
-                isToBottom = true;
-                break;
-            }
-            stock.rate = rate;
-            stock.exchange = body.exchange;
-            // 获得相关行业
-            const relatedblock = await this.getrelatedblock(body.code);
-            Object.assign(stock, {
-                firstIndustry: relatedblock.Result[body.code][0].list[0].name,
-                secondIndustry: relatedblock.Result[body.code][0].list[1].name,
-                industry: relatedblock.Result[body.code][0].list.map(industry => ({ name: industry.name, ratio: industry.ratio, code: new URLSearchParams(industry.xcx_query).get('code') }))
-            })
-            // 获取日K线
-            stock.klines = await this.getStockKline(body.code, body.exchange);
-
-            // stock.klines = await this.getStockKline(body.code, body.exchange);
-            // const detail = await Tools.fetch('baiduDetail', { code: body.code });
-
-            // let klines = [];
-            // try {
-            //     klines = detail.Result.content.fundFlowMinute.data.split(',').reduce((acc, _, i) => {
-            //         if (i % 10 === 0) {
-            //             acc.push(arr.slice(i, i + 10));
-            //         }
-            //         return acc;
-            //     }, []).slice(-10).reverse();
-
-            // } catch (e) {
-            //     console.log(e);
-            // }
-            // console.log(klines)
-            // Object.assign(stock, {
-            //     rate: rate,
-            //     firstIndustry: detail.Result.content.fundFlowBlock.result[0].industry.name,
-            //     secondIndustry: detail.Result.content.fundFlowBlock.result[1].industry.name,
-            //     // klines,
-            // })
-            // 计算这只股票最近10天的涨跌情况
-            // const dps = await Tools.fetch('stockKline',{code:body.code,type:1,klt:101,lmt:10,fqt:1,end:Tools.getTime('yyyymmdd')});
-            // const klines = dps.data.klines.map(kline=>kline.split(',')[8]).reverse();
-            // Object.assign(stock,{klines});
-
-            arr.push(stock);
-            cb && cb(page, index);
-            await Tools.delayExecute(500);
-        }
-        this.stocks[this.day].stocks.push(...arr);
-        if (!isToBottom) {
-            page += 20;
-            await Tools.delayExecute(2000);
-            await this.pullStocks(page, cb);
-        }
-        // console.log(arr);
-        // return arr;
-    }
-    storage() {
-        // customStorage.setItem('jijin.baiduStocks', this.stocks);
-        customStorage.setItem('jijin.stocks', { stocks: this.stocks, up_stocks: this.up_stocks });
-    }
-    async getStocks(cb) {
-        if (!this.stocks[this.day]) {
-            this.stocks[this.day] = {};
-        }
-        Object.assign(this.stocks[this.day], { update_time: Tools.getTime(), stocks: [] })
-        await this.pullStocks(0, cb);
-        this.storage();
-    }
-    format(stocks) {
-        const obj = {};
-        const Industry = {};
-        for (let stock of stocks) {
-            const { firstIndustry, secondIndustry } = stock;
-            if (!obj[firstIndustry]) {
-                obj[firstIndustry] = { [secondIndustry]: 1 };
-                if (stock.industry) {
-                    Industry[firstIndustry] = stock.industry[0];
-                    Industry[secondIndustry] = stock.industry[1];
-                }
-            } else {
-                if (!obj[firstIndustry][secondIndustry]) {
-                    obj[firstIndustry][secondIndustry] = 1;
-                    if (stock.industry) Industry[secondIndustry] = stock.industry[1];
-                } else {
-                    obj[firstIndustry][secondIndustry]++;
-
-                }
-            }
-        }
-        // console.log(obj)
-        // console.log(Industry);
-        // [第一行业，数量，[{name,num,rate,code}],第一行业{name,rate,code}]
-        return Object.keys(obj).map(industry => [
-            industry,
-            Object.values(obj[industry]).reduce((a, b) => a + b, 0),
-            Object.keys(obj[industry]).map(secondIndustry => ({ name: secondIndustry, num: obj[industry][secondIndustry], rate: Industry[secondIndustry]?.ratio, code: Industry[secondIndustry]?.code })).sort((a, b) => b.num - a.num),
-            Industry[industry]
-        ]).sort((a, b) => b[1] - a[1]);
-
-    }
-    async init() {
-        // console.log(this.format(this.stocks[this.day].stocks), this.stocks[this.day].update_time, this.day);
-        // console.log(this.stocks);
-
-        // 循环this.stocks找到连板大于4的股票存起来
-        // Object.keys(this.stocks).forEach(day => {
-        //     const obj = this.stocks[day];
-        //     obj.stocks.forEach(stock => {
-        //         if (!this.up_stocks[stock.code] && this.countConsecutiveOver9(stock.klines.filter(d => new Date(d.date) <= new Date(day)).map(d => +d.rate)) >= 4) {
-        //             this.up_stocks[stock.code] = stock;
-        //         }
-        //     })
-        // })
-        // console.log(this.up_stocks)
-        // this.up_stocks['003029']['exchange']='SZ';
-        // this.up_stocks['603022']['exchange']='SH';
-        // this.storage();
-
-        this.updateHtml();
-
-        // 更新
-        addEventListener(this.$con, 'click', async (e) => {
-            await this.JupUpdata(true);
-        }, '.update_btn');
-
-        await this.JupUpdata(false);
-        // 双击删除
-        addEventListener(this.$con, 'dblclick', e => {
-            e.stopPropagation();
-            const $target = e.target.closest('.day');
-            const day = $target.dataset.day;
-            if (confirm(`确定删除吗（${day}）？`)) {
-                delete this.stocks[day];
-                this.storage();
-                this.updateHtml();
-            }
-        }, '.day')
-        // 龙头行业更新
-        addEventListener(this.$con, 'click', async (e) => {
-            const $target = e.target.closest('.j-up_stock-updata');
-            const stocks = Object.values(this.up_stocks);
-            // console.log(stocks);
-            for (let index = 0; index < stocks.length; index++) {
-                const stock = stocks[index];
-                $target.innerHTML = `正在更新 ${index + 1}/${stocks.length}`;
-                // 获取日K线
-                try {
-                    this.up_stocks[stock.code].klines = await this.getStockKline(stock.code, stock.exchange);
-                    // 获得相关行业
-                    const relatedblock = await this.getrelatedblock(stock.code);
-                    Object.assign(stock, {
-                        firstIndustry: relatedblock.Result[stock.code][0].list[0].name,
-                        secondIndustry: relatedblock.Result[stock.code][0].list[1].name,
-                        industry: relatedblock.Result[stock.code][0].list.map(industry => ({ name: industry.name, ratio: industry.ratio, code: new URLSearchParams(industry.xcx_query).get('code') }))
-                    })
-                } catch (error) {
-                    console.log(error);
-                }
-                await Tools.delayExecute(500);
-            }
-            $target.innerHTML = '更新';
-            this.storage();
-            this.updateHtml();
-        }, '.j-up_stock-updata');
-        const _this = this;
-        new MyContextmenu(Object.entries(CLASSIFICATION).map(([index, item]) => ({
-            title: item, callback: function () {
-                // console.log(this,item);
-                _this.up_stocks[this.code].classify = index;
-                this.hide();
-                _this.storage();
-                _this.updateHtml();
-            }
-        })), this.$con, '.j-up-stock-content>table:nth-child(1)>tbody>tr', function ($target) {
-            const code = $target.dataset.code;
-            this.name = _this.up_stocks[code].name;
-            this.code = code;
-        });
-        // 更新day的数据
-        addEventListener(this.$con, 'click', async (e) => {
-            const $target = e.target.closest('.j-stock-updata');
-            const day = $target.closest('[data-day]').dataset.day;
-            const stocks = this.stocks[day].stocks;
-            for (let [index, stock] of stocks.entries()) {
-                $target.innerHTML = `正在更新 ${index + 1}/${stocks.length}`;
-                // 获取日K线
-                this.stocks[day].stocks[index].klines = await this.getStockKline(stock.code, stock.exchange);
-                await Tools.delayExecute(500);
-            }
-            $target.innerHTML = '更新';
-            this.storage();
-            this.updateHtml();
-        }, '.j-stock-updata');
-        // 更新涨停板原因
-        addEventListener(this.$con, 'click', async (e) => {
-            const $target = e.target.closest('.season_btn');
-            const day = $target.closest('[data-day]').dataset.day;
-            const stocks = this.stocks[day].stocks.filter(stock => !this.stocks[day].season || !this.stocks[day].season[stock.code]);
-            const Hexin = document.querySelector('.season_input').value;
-            if (!Hexin) return alert('请输入hexin')
-            if (!this.stocks[day].season) this.stocks[day].season = {};
-            try {
-                for (let [index, stock] of stocks.entries()) {
-                    $target.innerHTML = `正在更新 ${index + 1}/${stocks.length}`;
-                    // 获取日K线
-                    this.stocks[day].season[stock.code] = await this.getSeason(stock.name, Hexin);
-                    this.storage();
-                    await Tools.delayExecute(500);
-                }
-            } catch (error) {
-                console.log(error);
-            }
-            $target.innerHTML = '更新涨停板原因';
-            this.storage();
-            this.updateHtml();
-        }, '.season_btn');
-
-        // 日线
-        // const detailDay = await Tools.fetch('baiduDetailDay',{code:'688499'});
-        // console.log(detailDay)
-        // console.log(detailDay.Result.newMarketData.marketData);
-        // let klines=[];
-        // detailDay.Result.newMarketData.marketData.split(';').reverse().slice(0,10).forEach(day=>{
-        //     // console.log(day)
-        //     const item = day.split(',');
-        //     klines.push({date:item[1],rate:item[9]});
-        // })
-        // console.log(klines);
-
-        // 分钟线
-        // const detail = await Tools.fetch('baiduDetail', { code: "688499" });
-        // let klines = [];
-        // try {
-        //     klines = detail.Result.content.fundFlowMinute.data.split(';').slice(-10).reverse();
-        // } catch (e) {
-        //     console.log(e);
-        // }
-        // console.log(klines)
-
-        // const relatedblock = await this.getrelatedblock('000632');
-        // console.log(relatedblock.Result['000632'][0].list[0].name,relatedblock.Result['000632'][0].list[1].name);
-
-        // console.log(await this.getStockKline(300635,'SZ'))
-
-        // const result = await Tools.fetch('ansStock', { name: '长城军工' })
-        // console.log(result.data.answer[0].txt[0].content.components[5].data.datas);
-        // const text = result.data.answer[0].txt[0].content.components[5].data.datas[0]['重要事件内容']
-        // // 匹配时间（格式：YYYY年MM月DD日 HH时MM分SS秒）
-        // const timeRegex = /(\d{4}年\d{2}月\d{2}日 \d{2}时\d{2}分\d{2}秒)/;
-        // // 匹配涨停原因（冒号后到句号前的内容）
-        // const reasonRegex = /涨停原因：([^。]+)/;
-
-        // const timeMatch = text.match(timeRegex);
-        // const reasonMatch = text.match(reasonRegex);
-
-        // const result1 = {
-        //     time: timeMatch ? timeMatch[1] : null,
-        //     涨停原因: reasonMatch ? reasonMatch[1] : null
-        // };
-        // console.log(result1)
-
-    }
-    getTime() {
-        let date = new Date();
-        let time = Tools.getTime('yyyy-mm-dd');
-        // 是周六周日
-        if (date.getDay() == 0 || date.getDay() == 6) {
-            date = Tools.getWorkingDay(new Date().getTime(), '-');
-            time = Tools.getTime('yyyy-mm-dd', date.getTime());
-        } else {
-            // 当前时间大约9:30
-            if (new Date() >= new Date(Tools.getTime('yyyy/mm/dd 9:30'))) {
-                let time = Tools.getTime('yyyy-mm-dd');
-            } else {
-                // 已经更新的不是上一个工作日
-                date.setDate(date.getDate() - 1);
-                date = Tools.getWorkingDay(date.getTime(), '-');
-                time = Tools.getTime('yyyy-mm-dd', date.getTime());
-            }
-        }
-        return time;
-    }
-    async JupUpdata(isAlert = true) {
-        let isUpdata = false;
-        const time = this.getTime();
-
-        if (!this.stocks[time]) {
-            isUpdata = true;
-        } else if (new Date(this.stocks[time].update_time) < new Date(Tools.getTime('yyyy/mm/dd 15:00', new Date(time).getTime()))) {
-            if (new Date() > new Date(Tools.getTime('yyyy/mm/dd 15:00'))) {
-                isUpdata = true;
-            } else if (new Date(new Date().getTime() - 1 * 15 * 60 * 1000) > new Date(this.stocks[time].update_time)) {
-                isUpdata = true;
-            }
-        }
-        if (this.stocks[time]?.stocks?.length == 0) {
-            isUpdata = true;
-        }
-        this.day = time;
-        if (isUpdata) {
-            const $target = this.$con.querySelector('.update_btn');
-            this.updataStocksByEle($target);
-        } else {
-            if (isAlert) alert('无需更新')
-        }
-    }
-    async updataStocksByEle($target) {
-        // this.updataStocks();
-        // this.updateHtml();
-        $target.innerHTML = '正在更新';
-        await this.getStocks((page, index) => {
-            $target.innerHTML = `正在更新第${parseInt(page / 20 + 1, 10)}页，${index + 1}/20`;
-        });
-        $target.innerHTML = '更新';
-        this.updateHtml();
-    }
-    getStocksTableHtml(stocks, day = Tools.getTime('yyyy-mm-dd')) {
-        function getNowSeason(datas, day) {
-            let result = {};
-            for (let i = 0; i < datas.length; i++) {
-                const data = datas[i];
-                if (data['重要事件名称'] == '涨停') {
-                    let str = data['重要事件内容'];
-                    // 匹配涨停原因（冒号后到句号前的内容）
-                    const reasonRegex = /涨停原因：([^。]+)/;
-
-                    const time = data['重要事件公告时间'];
-                    const reasonMatch = str.match(reasonRegex);
-                    if (reasonMatch) {
-                        result = {
-                            time: time,
-                            season: reasonMatch ? reasonMatch[1] : null
-                        }
-                        break;
-                    }
-                }
-            }
-            return result;
-        }
-        return `
-            <table>
-                <thead>
-                    <tr>
-                        <th>序号/${stocks.length}</th>
-                        <th>股票</th>
-                        <th>涨幅</th>
-                        <th>连板</th>
-                        <th>涨停原因</th>
-                        <th>行业</th>
-                        <th>概念</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    ${stocks.map((stock, stockIndex) => {
-            const sDay = this.countConsecutiveOver9(stock.klines.filter(d => new Date(d.date) <= new Date(day)).map(d => +d.rate));
-            return `
-                            <tr class="${sDay % 2 == 0 ? 'even' : ''}" data-index="${stockIndex}" data-code="${stock.code}">
-
-                                <td style="text-align:center;">${stockIndex + 1}</td>
-                                <td>
-                                    <a href="https://gushitong.baidu.com/stock/ab-${stock.code}" target="_blank">${stock.name}</a> 
-                                    <a href="https://www.iwencai.com/unifiedwap/result?tid=stockpick&qs=box_main_ths&w=${stock.name}" target="_blank">${stock.code}</a>
-                                </td>
-                                <td>
-                                    <div class="tip-container">
-                                        <div>
-                                            ${(stock.klines && stock.klines[stock.klines.length - 1].rate != stock.rate) ? `<span class="${+stock.klines[stock.klines.length - 1].rate > 0 ? 'red' : 'green'}">${stock.klines[stock.klines.length - 1].rate}</span><p class="gray fs12">${stock.klines[stock.klines.length - 1].date}</p>` : stock.rate}
-                                        </div>
-                                        <div class="tip">
-                                            ${stock.klines.map(line => `<p class="p-item">${line.date}：<span class="${+line.rate > 0 ? 'red' : 'green'}">${line.rate}</span></p>`).join('')}
-
-                                        </div>
-                                    </div>
-                                </td>
-                                <td>${sDay}</td>
-                                <td>${this.stocks[day] && this.stocks[day].season && this.stocks[day].season[stock.code] ? `
-                                    <div class="tip-container">
-                                        <div>${getNowSeason(this.stocks[day].season[stock.code], day).season}</div>
-                                        <div class="tip">
-                                            ${this.stocks[day].season[stock.code].map(line => `<p class="p-item">${line['重要事件名称']}：${line['重要事件内容']}</p>`).join('')}
-                                        </div>
-                                    </div>
-                                `: ''}</td>
-                                <td>${stock.industry ? `<a href="https://gushitong.baidu.com/block/ab-${stock.industry[0].code}" target="_blank">${stock.industry[0].name}</a> <span class="gray fs12"><a href="https://gushitong.baidu.com/block/ab-${stock.industry[1].code}" target="_blank">${stock.industry[1].name}</a></span>` : ''}</td>
-                                <td>${CLASSIFICATION[this.up_stocks[stock.code]?.classify] || '-'}</td>
-                            `
-        }).join('')}
-                </tbody>
-            </table>
-        `
-    }
-    getIndustryHtml(obj) {
-        const industy = this.format(obj);
-        // console.log(industy);
-        return `
-            <table>
-                <thead>
-                    ${industy.map(stock => {
-            return `
-                            <th>${stock[3] ? `<a href="https://gushitong.baidu.com/block/ab-${stock[3].code}" target="_blank">${stock[0]}</a> <span style="font-weight: normal;" class="fs12 ${stock[3].ratio?.includes('+') > 0 ? 'red' : 'green'}">${stock[3].ratio}</span>` : stock[0]}</th>
-                        `;
-        }).join('')}
-                                                            </thead>
-                                                            <tbody>
-                                                                ${industy.map(stock => {
-            return `
-                                                                    <td style="vertical-align: top;">
-                                                                        <p>数量：${stock[1]}</p>
-                                                                        ${stock[2].map(val => {
-                return `
-                                                                                <p class="gray fs12">${val.code ? `<a href="https://gushitong.baidu.com/block/ab-${val.code}" target="_blank">${val.name}</a><span style="font-weight: normal; font-size:9px;" class="${val.rate.includes('+') > 0 ? 'red' : 'green'}">${val.rate}</span>` : val.name}：${val.num}</p>
-                                                                            `;
-            }).join('')}
-                                                                    </td>
-                                                                `;
-        }).join('')}
-                                                            </tbody>
-                                                        </table>
-        `;
-    }
-    countConsecutiveOver9(arr) {
-        let arr1 = [...arr];
-        arr1.reverse();
-        const index = arr1.findIndex(num => num < 9);
-        return index === -1 ? arr1.length : index;
-    }
-    updateDailyLimit() {
-        const arr = Object.keys(this.stocks).filter(day => this.stocks[day].stocks?.[0]?.klines).sort((a, b) => new Date(b) - new Date(a));
-        let str = `
-            <div class="tab-container">
-                <div class="tab-header">
-                        <span class="tab-label">行业龙头 <span class="red j-up_stock-updata">更新</span></span>
-                    ${arr.map((day, index) => {
-            return `
-                            <span class="tab-label ${index == 0 ? 'active' : ''}" data-day="${day}">${day}${index == 1 ? ` <span class="red j-stock-updata">更新</span>` : ''}</span>
-
-                        `
-        }).join('')}
-        <button class="search_btn reb update_btn" style="margin-left:10px;">更新</button>
-        <button class="search_btn season_btn" style="margin-left:10px;" data-day="${arr[0]}">更新涨停板原因</button>
-        <input type="text" class="search_input season_input" placeholder="输入Hexin-V" />
-                </div>
-                <div class="tab-content">
-                    <div class="tab-item j-up-stock-content">
-                        ${this.getStocksTableHtml(Object.values(this.up_stocks).sort((a, b) => {
-            const klines_a = this.countConsecutiveOver9(a.klines.map(d => +d.rate));
-            const klines_b = this.countConsecutiveOver9(b.klines.map(d => +d.rate));
-            // console.log(klines_a-klines_b);
-            return klines_b - klines_a;
-        }), arr[0])}
-                    </div>
-                    ${arr.map((day, index) => {
-            const stocks = this.stocks[day].stocks.sort((a, b) => {
-                const klines_a = this.countConsecutiveOver9(a.klines.filter(d => new Date(d.date) <= new Date(day)).map(d => +d.rate));
-                const klines_b = this.countConsecutiveOver9(b.klines.filter(d => new Date(d.date) <= new Date(day)).map(d => +d.rate));
-                // console.log(klines_a-klines_b);
-                return klines_b - klines_a;
-            });
-            // console.log(day,stocks);
-            return `
-                            <div class="tab-item ${index == 0 ? 'active' : ''}" data-day="${day}">
-                            <div class="day" data-day="${day}">${this.getIndustryHtml(this.stocks[day].stocks)}</div>
-                            <div style="display:flex;align-items: baseline; margin-top:15px;">
-                                ${this.getStocksTableHtml(stocks, day)}
-                                <table style="margin-left:15px;">
-                                    <thead>
-                                        <tr>
-                                            <th>连板天数</th>
-                                            <th>行业统计</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        ${stocks.reduce((result, current, index) => {
-                if (index == 0 || this.countConsecutiveOver9(current.klines.filter(d => new Date(d.date) <= new Date(day)).map(d => +d.rate)) != this.countConsecutiveOver9(stocks[index - 1].klines.filter(d => new Date(d.date) <= new Date(day)).map(d => +d.rate))) {
-                    result.push([current]);
-                } else {
-                    result[result.length - 1].push(current);
-                }
-                return result;
-            }, []).map(arr => {
-                return `
-                                                <tr>
-                                                    <td style="text-align:center;">${this.countConsecutiveOver9(arr[0].klines.filter(d => new Date(d.date) <= new Date(day)).map(d => +d.rate))}/${arr.length}</td>
-                                                    <td>
-                                                        ${this.getIndustryHtml(arr)}
-                                                    </td>
-                                                </tr>
-                                            `
-            }).join('')}
-                                    </tbody>
-                                </table>
-                                </div>
-                            </div>
-                        `
-        }).join('')}
-                </div>
-            </div>
-        `;
-        return str;
-    }
-    updateHtml() {
-        this.$con.innerHTML = this.updateDailyLimit();
-        // this.updateDailyLimit();
-    }
-}
-const baiduStocks = new BaiduStocks();
-// baiduStocks.init();
 
 // 行业板块图
 class IndustryBlockContainer {
@@ -5073,15 +4492,8 @@ class IndustryBlockContainer {
             console.log('tick');
             this.fetchData();
         });
-        StockMarket.tick.on(() => { console.log('tick') });
         // this.fetchData();
-        // 非交易时间段判断是否刷新数据
-        if (!await StockMarket.isTradingTime(new Date())) {
-            const keys = Object.keys(this.Datas[`${this.tt}-${this.dt}`]).sort((a, b) => (new Date(b)) - (new Date(a)));
-            if (await StockMarket.isDataFresh(this.Datas[`${this.tt}-${this.dt}`][keys[0]].update_time)) {
-                await this.fetchData();
-            }
-        }
+        // console.log(this.Datas);
         // await this.fetchData();
         // 排序
         addEventListener(this.$con, 'click', e => {
