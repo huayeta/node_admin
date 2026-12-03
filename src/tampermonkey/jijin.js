@@ -77,7 +77,7 @@ const CLASSIFICATION = {
     '1': 'CPO通信',
     '2': '半导体',
     '3': '机器人',
-    '4': '云计算',
+    '4': '算力',
     '5': '电池',
     '6': '创新药',
     '7': '军工',
@@ -94,6 +94,7 @@ const CLASSIFICATION = {
     '18': '电网设备',
     '19': '保险',
     '20': '银行',
+    '21': '微盘股',
     '22': '新能源',
     '23': '稳债基',
     '24': '东数西算',
@@ -855,7 +856,7 @@ Object.assign(Tools, {
         })
         // console.log(classify_dp);
         const classification = { ...CLASSIFICATION, '-1': '其他' };
-        const classify_filter_arr = ['1', '2', '9', '10', '12', '15', '24', '26', '27'];
+        const classify_filter_arr = ['1', '2', '9', '10', '12', '15', '24', '26', '27','32'];
         function getClassifySort(classify) {
             return classify.sort((a, b) => classify_dp[b]?.['+'] - classify_dp[a]?.['+'] ?? 0).map(key => (`<button class="mr10 mb10 ${SORT.classify == key ? 'reb' : ''}" value="${key}" title="${key}"><span>${classify_filter_arr.includes(key) ? '🔥' : ''}${classification[key]}</span>${classify_dp[key] ? `<span class="red ml5">${classify_dp[key]['+']}</span>,<span class="green">${classify_dp[key]['-']}</span>` : ''}</button>`)).join('')
         }
@@ -1249,59 +1250,59 @@ Object.assign(Tools, {
         }
         return { asset, assetPosition, position };
     },
-    getBondInfo: async ({ text, code }) => {
-        // 债券信息
-        if (BONDS[code]) return BONDS[code];
-        const Pcuss = 'eyJ0eXAiOiJKV1QiLCJ0eXBlIjoiand0IiwiYWxnIjoiSFMyNTYifQ.eyJjcmVhdGVUaW1lIjoiMjAyNC0xMi0yMyAyMzo1MzozOS45OTUiLCJleHAiOjE3MzQ5NzAxMTksInVzZXJJZCI6IjIwMjQxMjA5MTEzOTMwXzE4NzAzNjIwMTk1IiwiZXhwaXJlZFRpbWUiOiIyMDI0LTEyLTI0IDAwOjA4OjM5Ljk5NSJ9.EblXpVmlPi0IwdMXmMNdu1CFA7-dL7kLvU1AtFN8Ibs';
-        const { data, returncode, info } = await Tools.fetch('finchinaSearch', { 'Pcuss': Pcuss, text: text });
-        if (returncode != '0') return alert(info);
-        if (data.list.length == 0) return alert('未找到该债券信息');
-        const arr = [];
-        data.list[0].label.forEach(label => {
-            arr.push(label.name);
-        })
-        BONDS[code] = arr;
-        localStorage.setItem('jijin.bonds', JSON.stringify(BONDS));
-        return arr;
-    },
-    getBondInfosByData: async (data) => {
-        // 获得债权的信息
-        const { fundboods } = data.assetPosition;
-        if (fundboods && fundboods.length > 0) {
-            for (let bood of fundboods) {
-                if (!BONDS[bood.ZQDM]) {
-                    const arr = await Tools.getBondInfo({ text: bood.ZQMC, code: bood.ZQDM });
-                    if (arr && arr.length > 0) {
-                        BONDS[bood.ZQDM] = arr;
-                    }
-                    // asyncBonds.add(async () => {
+    // getBondInfo: async ({ text, code }) => {
+    //     // 债券信息
+    //     if (BONDS[code]) return BONDS[code];
+    //     const Pcuss = 'eyJ0eXAiOiJKV1QiLCJ0eXBlIjoiand0IiwiYWxnIjoiSFMyNTYifQ.eyJjcmVhdGVUaW1lIjoiMjAyNC0xMi0yMyAyMzo1MzozOS45OTUiLCJleHAiOjE3MzQ5NzAxMTksInVzZXJJZCI6IjIwMjQxMjA5MTEzOTMwXzE4NzAzNjIwMTk1IiwiZXhwaXJlZFRpbWUiOiIyMDI0LTEyLTI0IDAwOjA4OjM5Ljk5NSJ9.EblXpVmlPi0IwdMXmMNdu1CFA7-dL7kLvU1AtFN8Ibs';
+    //     const { data, returncode, info } = await Tools.fetch('finchinaSearch', { 'Pcuss': Pcuss, text: text });
+    //     if (returncode != '0') return alert(info);
+    //     if (data.list.length == 0) return alert('未找到该债券信息');
+    //     const arr = [];
+    //     data.list[0].label.forEach(label => {
+    //         arr.push(label.name);
+    //     })
+    //     BONDS[code] = arr;
+    //     localStorage.setItem('jijin.bonds', JSON.stringify(BONDS));
+    //     return arr;
+    // },
+    // getBondInfosByData: async (data) => {
+    //     // 获得债权的信息
+    //     const { fundboods } = data.assetPosition;
+    //     if (fundboods && fundboods.length > 0) {
+    //         for (let bood of fundboods) {
+    //             if (!BONDS[bood.ZQDM]) {
+    //                 const arr = await Tools.getBondInfo({ text: bood.ZQMC, code: bood.ZQDM });
+    //                 if (arr && arr.length > 0) {
+    //                     BONDS[bood.ZQDM] = arr;
+    //                 }
+    //                 // asyncBonds.add(async () => {
 
-                    // });
-                }
-            }
-        }
-    },
-    getBondInfosByDatas: async (datas, cb = () => { }) => {
-        for (let i = 0; i < datas.length; i++) {
-            const data = datas[i];
-            const { fundboods } = data.assetPosition;
-            let is = false;
-            if (fundboods && fundboods.length > 0) {
-                for (let bood of fundboods) {
-                    if (!BONDS[bood.ZQDM]) {
-                        is = true;
-                    }
-                }
-            }
-            if (is) {
-                await Tools.delayExecute();
-                await Tools.getBondInfosByData(data);
-                cb(i + 1);
-            } else {
-                cb(i + 1);
-            }
-        }
-    },
+    //                 // });
+    //             }
+    //         }
+    //     }
+    // },
+    // getBondInfosByDatas: async (datas, cb = () => { }) => {
+    //     for (let i = 0; i < datas.length; i++) {
+    //         const data = datas[i];
+    //         const { fundboods } = data.assetPosition;
+    //         let is = false;
+    //         if (fundboods && fundboods.length > 0) {
+    //             for (let bood of fundboods) {
+    //                 if (!BONDS[bood.ZQDM]) {
+    //                     is = true;
+    //                 }
+    //             }
+    //         }
+    //         if (is) {
+    //             await Tools.delayExecute();
+    //             await Tools.getBondInfosByData(data);
+    //             cb(i + 1);
+    //         } else {
+    //             cb(i + 1);
+    //         }
+    //     }
+    // },
     upDateFundDiff: async (code) => {
         if (!code || !DATAS[code] || !DATAS[code].assetPosition) return;
         const Data = DATAS[code];
@@ -1515,6 +1516,23 @@ Object.assign(Tools, {
         Tools.setCode(combination);
         // console.log(combination);
 
+    },
+    isUpdated:(code)=>{
+        // 当前时间大约20点
+        if (new Date().getHours() >= 20) {
+            // if(new Date(DATAS[code].update_time).getHours()<20)return code;        
+            let date = new Date();
+            // 是周六周日
+            if (date.getDay() == 0 || date.getDay() == 6) date = Tools.getWorkingDay(new Date().getTime(), '-');
+            if (date.getDay() != new Date(DATAS[code].netWorthDate).getDay()) return code;
+        } else {
+            // 已经更新的不是上一个工作日
+            let date = new Date();
+            date.setDate(date.getDate() - 1);
+            date = Tools.getWorkingDay(date.getTime(), '-');
+            // console.log(date.getDay(),new Date(DATAS[code].netWorthDate).getDay())
+            if (date.getDay() != new Date(DATAS[code].netWorthDate).getDay()) return code;
+        }
     },
     updatasCodes: async ($btn, codes) => {
         if ($btn.ing != undefined) return;
@@ -1939,8 +1957,8 @@ Object.assign(Tools, {
                     <button class="search_btn green j-code-combination-add" style="margin-left:10px">添加组合</button>
                     <button class="search_btn j-code-updata" style="margin-left:10px">更新债权</button>
                     <button class="search_btn j-code-combination-updata" style="margin-left:10px">更新组合</button>
-                    <button class="search_btn j-code-compare reb" style="margin-left:10px">对比债券</button>
-                    <button class="search_btn j-code-compare-month" style="margin-left:10px">对比月债</button>
+                    <button class="search_btn j-code-compare reb" style="margin-left:10px">对比基金</button>
+                    <button class="search_btn j-code-compare-month" style="margin-left:10px">对比月基</button>
                     <button class="search_btn j-code-compare-bp" style="margin-left:10px">对比涨跌</button>
                     <button class="search_btn j-jjQuery-ele" style="margin-left:10px" onclick="javascript:jjQueryCenter.start();">估值查询</button>
                     <button class="search_btn j-code-download" style="margin-left:10px">下载数据</button>
@@ -2019,21 +2037,22 @@ Object.assign(Tools, {
             return Tools.isDebt(code) == 1;
             // return Tools.isDebt(code) == 1 || Tools.isDebt(code) == 2;
         }).filter(code => {
-            // 当前时间大约20点
-            if (new Date().getHours() >= 20) {
-                // if(new Date(DATAS[code].update_time).getHours()<20)return code;        
-                let date = new Date();
-                // 是周六周日
-                if (date.getDay() == 0 || date.getDay() == 6) date = Tools.getWorkingDay(new Date().getTime(), '-');
-                if (date.getDay() != new Date(DATAS[code].netWorthDate).getDay()) return code;
-            } else {
-                // 已经更新的不是上一个工作日
-                let date = new Date();
-                date.setDate(date.getDate() - 1);
-                date = Tools.getWorkingDay(date.getTime(), '-');
-                // console.log(date.getDay(),new Date(DATAS[code].netWorthDate).getDay())
-                if (date.getDay() != new Date(DATAS[code].netWorthDate).getDay()) return code;
-            }
+            // // 当前时间大约20点
+            // if (new Date().getHours() >= 20) {
+            //     // if(new Date(DATAS[code].update_time).getHours()<20)return code;        
+            //     let date = new Date();
+            //     // 是周六周日
+            //     if (date.getDay() == 0 || date.getDay() == 6) date = Tools.getWorkingDay(new Date().getTime(), '-');
+            //     if (date.getDay() != new Date(DATAS[code].netWorthDate).getDay()) return code;
+            // } else {
+            //     // 已经更新的不是上一个工作日
+            //     let date = new Date();
+            //     date.setDate(date.getDate() - 1);
+            //     date = Tools.getWorkingDay(date.getTime(), '-');
+            //     // console.log(date.getDay(),new Date(DATAS[code].netWorthDate).getDay())
+            //     if (date.getDay() != new Date(DATAS[code].netWorthDate).getDay()) return code;
+            // }
+            return Tools.isUpdated(code);
         });
         // console.log(arr.length);
         if (arr.length > 0) Tools.updatasCodes(document.querySelector('.j-code-updata'), arr);
@@ -2558,12 +2577,13 @@ addEventListener($table, 'click', e => {
     const code = e.target.closest('[data-code]').getAttribute('data-code');
     const Data = DATAS[code];
     if (!Data.assetPosition) return;
-    let str = `<div style="text-align:center; margin-bottom:5px; color:gray; position: sticky; top:-20px; background:#fff;word-break:keep-all">${Data.name}${Data.assetPosition.updateTime ? `<p style="font-size:12px;">${Data.assetPosition.updateTime}<span class="red j-fundUpdata" style="margin-left:10px;cursor:pointer;">更新</span></p>` : ''}</div>`;
-    str += '<div style="display:flex;">';
-    // 基金情况
-    const etf = Data.assetPosition.etf;
-    if (+Data.asset.jj > 0) {
-        str += `
+    const getStr = () => {
+        let str = `<div style="text-align:center; margin-bottom:5px; color:gray; position: sticky; top:-20px; background:#fff;word-break:keep-all">${Data.name}<p style="font-size:12px;">${Data.assetPosition.updateTime ? `${Data.assetPosition.updateTime}` : ''}<span class="red j-fundUpdata" style="margin-left:10px;cursor:pointer;">更新</span></p></div>`;
+        str += '<div style="display:flex;">';
+        // 基金情况
+        const etf = Data.assetPosition.etf;
+        if (+Data.asset.jj > 0) {
+            str += `
             <div style="margin:0 10px;">
                 <table>
                     <thead>
@@ -2579,16 +2599,16 @@ addEventListener($table, 'click', e => {
                 </table>
             </div>
         `
-    }
-    // 如果有联接基金
-    if (Data.ljjj) {
-        // 联接股票情况
-        const fundStocks = Data.ljjj.assetPosition.fundStocks;
-        const fundStocksDiff = Data.ljjj.assetPosition.fundStocksDiff;
-        const fundStocksDp = Data.ljjj.assetPosition.fundStocksDp || {};
+        }
+        // 如果有联接基金
+        if (Data.ljjj) {
+            // 联接股票情况
+            const fundStocks = Data.ljjj.assetPosition.fundStocks;
+            const fundStocksDiff = Data.ljjj.assetPosition.fundStocksDiff;
+            const fundStocksDp = Data.ljjj.assetPosition.fundStocksDp || {};
 
-        if (fundStocks) {
-            str += `
+            if (fundStocks) {
+                str += `
                 <div style="margin:0 10px;">
                     <table>
                         <thead>
@@ -2596,7 +2616,7 @@ addEventListener($table, 'click', e => {
                                 <th>联接代码</th>
                                 <th>联接股票名称</th>
                                 <th>涨跌</th>
-                                <th>持仓占比${fundStocksDp.stockce != 0 ? `<p class="gray fs12 fwn" style="margin-top:-8px;">${fundStocksDp.stockce.toFixed(2)}%</p>` : ''}</th>
+                                <th>持仓占比${fundStocksDp.stockce ? `<p class="gray fs12 fwn" style="margin-top:-8px;">${fundStocksDp.stockce.toFixed(2)}%</p>` : ''}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -2612,16 +2632,16 @@ addEventListener($table, 'click', e => {
                     </table>
                 </div>
             `
+            }
         }
-    }
 
-    // 股票情况
-    const fundStocks = Data.assetPosition.fundStocks;
-    const fundStocksDiff = Data.assetPosition.fundStocksDiff;
-    const fundStocksDp = Data.assetPosition.fundStocksDp || {};
+        // 股票情况
+        const fundStocks = Data.assetPosition.fundStocks;
+        const fundStocksDiff = Data.assetPosition.fundStocksDiff || {};
+        const fundStocksDp = Data.assetPosition.fundStocksDp || {};
 
-    if (fundStocks) {
-        str += `
+        if (fundStocks) {
+            str += `
             <div style="margin:0 10px;">
                 <table>
                     <thead>
@@ -2629,7 +2649,7 @@ addEventListener($table, 'click', e => {
                             <th>股票代码</th>
                             <th>股票名称</th>
                             <th>涨跌</th>
-                            <th>持仓占比${fundStocksDp.stockce != 0 ? `<p class="gray fs12 fwn" style="margin-top:-8px;">${fundStocksDp.stockce.toFixed(2)}%</p>` : ''}</th>
+                            <th>持仓占比${fundStocksDp.stockce ? `<p class="gray fs12 fwn" style="margin-top:-8px;">${fundStocksDp.stockce.toFixed(2)}%</p>` : ''}</th>
                             </tr>
                     </thead>
                     <tbody>
@@ -2648,22 +2668,22 @@ addEventListener($table, 'click', e => {
                 </table>
             </div>
         `;
-    }
-    // 债权情况
-    const fundboods = Data.assetPosition.fundboods;
-    const fundboodsDiff = Data.assetPosition.fundboodsDiff;
-    const fundboodsDp = Data.assetPosition.fundboodsDp || {};
+        }
+        // 债权情况
+        const fundboods = Data.assetPosition.fundboods;
+        const fundboodsDiff = Data.assetPosition.fundboodsDiff || {};
+        const fundboodsDp = Data.assetPosition.fundboodsDp || {};
 
-    if (fundboods) {
-        str += `
+        if (fundboods) {
+            str += `
             <div style="margin:0 10px;">
                 <table>
                     <thead>
                         <tr>
                             <th>债权代码</th>
                             <th>债权名称</th>
-                            <th>价格${fundboodsDp.price != 0 ? `<p class="fs12 fwn ${fundboodsDp.price > 0 ? 'red' : fundboodsDp.price < 0 ? 'green' : ''}" style="margin-top:-8px;">${fundboodsDp.price}</p>` : ''}</th>
-                            <th>持仓占比${fundboodsDp.boodce != 0 ? `<p class="gray fs12 fwn" style="margin-top:-8px;">${fundboodsDp.boodce.toFixed(2)}%</p>` : ''}</th>
+                            <th>价格</th>
+                            <th>持仓占比${fundboodsDp.boodce ? `<p class="gray fs12 fwn" style="margin-top:-8px;">${fundboodsDp.boodce.toFixed(2)}%</p>` : ''}</th>
                             <th>债权类型</th>
                             <th>债权标签</th>
                         </tr>
@@ -2674,24 +2694,34 @@ addEventListener($table, 'click', e => {
                 </table>
             </div>
         `
+        }
+        str += '</div>';
+        return str;
     }
-    str += '</div>';
-    myAlert.show(str, Alert => {
+    myAlert.show(getStr(), Alert => {
         // console.log(Alert);
         const $alert = Alert.$alert;
-        $alert.querySelector('.j-fundUpdata').addEventListener('click', event => {
+        const fundUpdata = $alert.querySelector('.j-fundUpdata');
+        fundUpdata && fundUpdata.addEventListener('click', event => {
             Tools.upDateFundDiff(Data.code).then(res => {
-                e.target.click();
+                // e.target.click();
+                Alert.$alert.querySelector('.con').innerHTML = getStr();
             })
         })
         // 判断是否需要更新
-        StockMarket.isDataFresh(Data.assetPosition.updateTime).then(isFresh => {
-            if (isFresh) {
-                Tools.upDateFundDiff(Data.code).then(res => {
-                    e.target.click();
-                })
-            }
-        })
+        // console.log(Data.assetPosition.updateTime);
+        if(!Data.assetPosition.updateTime){
+            fundUpdata.click();
+        }
+        // StockMarket.isDataFresh(Data.assetPosition.updateTime).then(isFresh => {
+        //     console.log('isFresh', isFresh);
+        //     if (isFresh) {
+        //         Tools.upDateFundDiff(Data.code).then(res => {
+        //             // e.target.click();
+        //             Alert.$alert.querySelector('.con').innerHTML = getStr();
+        //         })
+        //     }
+        // })
     });
 }, '.j-code-asset-alert')
 //点击代码填写进入上面的ipt
@@ -3232,14 +3262,13 @@ class Contextmenu {
                 <div class="context-menu-item">显示代码🔻</div>
                 <div class="context-menu-item">添购时间⏱</div>
                 <div class="br"></div>
-                <div class="context-menu-item">对比债权❇️</div>
-                <div class="context-menu-item">对比月债❇️</div>
+                <div class="context-menu-item">对比基金❇️</div>
+                <div class="context-menu-item">对比月基❇️</div>
                 <div class="context-menu-item">对比涨跌❇️</div>
-                <div class="context-menu-item">筛选债权✅</div>
+                <div class="context-menu-item">筛选基金✅</div>
                 <div class="context-menu-item">列表基金🔃</div>
                 <div class="context-menu-item">列表估值❇️</div>
-                <div class="context-menu-item">列表债券🔃</div>
-                <div class="context-menu-item">列表持仓🔃</div>
+                <div class="context-menu-item">列表股票🔃</div>
                 <div class="context-menu-item">列表定投🔃</div>
                 <div class="br"></div>  
                 <div style="padding: 10px; font-size:12px;display: flex; justify-content: space-between;"><span style="color:red;cursor: pointer;" class="j-code-filter-clear">清楚筛选</span><span class="j-select-all">全选</span><span style=" color:deepskyblue; cursor: pointer;" class="j-code-select-clear">清楚选择</span></div>
@@ -3350,11 +3379,11 @@ class Contextmenu {
                 _this.hide();
             })
         }
-        if (con.includes('对比债权')) {
+        if (con.includes('对比基金')) {
             $form.querySelector('.j-code-compare').click();
             this.hide();
         }
-        if (con.includes('对比月债')) {
+        if (con.includes('对比月基')) {
             $form.querySelector('.j-code-compare-month').click();
             this.hide();
         }
@@ -3362,7 +3391,7 @@ class Contextmenu {
             $form.querySelector('.j-code-compare-bp').click();
             this.hide();
         }
-        if (con.includes('筛选债权')) {
+        if (con.includes('筛选基金')) {
             const codes = Tools.getSelCodes();
             const $codeNameIput = document.querySelector('.j-code-name-ipt');
             $codeNameIput.value = codes.join(',');
@@ -3370,7 +3399,7 @@ class Contextmenu {
             _this.hide();
         }
         if (con.includes('列表基金')) {
-            const codes = Tools.getNowCodes();
+            const codes = Tools.getNowCodes().filter(code=>Tools.isUpdated(code));
             Tools.updatasCodes(document.querySelector('.j-code-updata'), codes);
             this.hide();
         }
@@ -3378,24 +3407,7 @@ class Contextmenu {
             sinaFetcher.fetchValuation(Tools.getNowCodes());
             this.hide();
         }
-        if (con.includes('列表债券')) {
-            // await Tools.getBondInfosByData(Data);
-            // alert('更新完成');
-            // this.hide();
-            const result = confirm('确定查询吗');
-            if (!result) return;
-            const codes = Tools.getNowCodes();
-            const $span = document.createElement('span');
-            $span.style = 'color:gray;'
-            $item.append($span);
-            await Tools.getBondInfosByDatas(codes.map(code => DATAS[code]), (pm) => {
-                $span.innerHTML = `${pm}/${codes.length}`
-            })
-            $span.remove();
-            this.hide();
-            Tools.updateDatasTable();
-        }
-        if (con.includes('列表持仓')) {
+        if (con.includes('列表股票')) {
             const codes = Tools.getNowCodes();
             const $span = document.createElement('span');
             $span.style = 'color:gray;'

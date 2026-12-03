@@ -55,17 +55,22 @@ const customStorage = new CustomStorage();
     const DATA = customStorage.getItem('completeOrders') || {};
 
     const COMETYPE = [
-        { name: '唐人', fix: '', value: 'tang' },
-        { name: 'A97-欢乐购秒杀1群-有新人', fix: 'QQ', value: '626195966' },
-        { name: 'A97-欢乐购秒杀2群', fix: 'QQ', value: '244917614' },
-        { name: 'A97-欢乐购秒杀11群', fix: 'QQ', value: '1074927054' },
-        { name: 'A97-欢乐购秒杀5群-新群', fix: 'QQ', value: '87201879' },
-        { name: 'A97-欢乐购火箭🚀1群', fix: 'QQ', value: '272916421' },
-        { name: 'A97-欢乐购火箭🚀3群', fix: 'QQ', value: '325019211' },
-        { name: 'A97-欢乐购火箭🚀④群-新人', fix: 'QQ', value: '532849108' },
-        { name: 'A97-欢乐购秒杀🚀5群-新群', fix: 'QQ', value: '940096908' },
         { name: 'pig', fix: '', value: 'pig', commission: '7' },
-        { name: '凤凰', fix: '', value: 'fh' },
+        { name: 'A97-欢乐购🎊🚀1', fix: 'wx', value: 'wx-a97-1' },
+        { name: 'A97-欢乐购🎊🚀2', fix: 'wx', value: 'wx-a97-2' },
+        { name: 'A97-欢乐购🎊🚀3', fix: 'wx', value: 'wx-a97-3' },
+        { name: 'A97-欢乐购🎊🚀4', fix: 'wx', value: 'wx-a97-4' },
+        { name: 'A97-欢乐购🎊🚀5', fix: 'wx', value: 'wx-a97-5' },
+        { name: 'A97-欢乐购秒杀1群-有新人', fix: 'QQ', value: '626195966',disabled: true },
+        { name: 'A97-欢乐购秒杀2群', fix: 'QQ', value: '244917614',disabled: true },
+        { name: 'A97-欢乐购秒杀11群', fix: 'QQ', value: '1074927054',disabled: true },
+        { name: 'A97-欢乐购秒杀5群-新群', fix: 'QQ', value: '87201879',disabled: true },
+        { name: 'A97-欢乐购火箭🚀1群', fix: 'QQ', value: '272916421',disabled: true },
+        { name: 'A97-欢乐购火箭🚀3群', fix: 'QQ', value: '325019211',disabled: true },
+        { name: 'A97-欢乐购火箭🚀④群-新人', fix: 'QQ', value: '532849108',disabled: true },
+        { name: 'A97-欢乐购秒杀🚀5群-新群', fix: 'QQ', value: '940096908',disabled: true },
+        { name: '凤凰', fix: '', value: 'fh' ,disabled: true},
+        { name: '唐人', fix: '', value: 'tang',disabled: true },
     ];
     const QQS = {
         '31': {
@@ -1179,7 +1184,7 @@ const customStorage = new CustomStorage();
             return true;
         },
         // 添加做单记录按钮
-        addRecordBtn: (phone, parentNode, text, qq, mobile) => {
+        addRecordBtn: (phone, parentNode, text, qq, mobile, wx) => {
             const button = document.createElement('button');
             button.className = 'search_btn';
             button.innerHTML = text || "添加记录";
@@ -1188,6 +1193,7 @@ const customStorage = new CustomStorage();
                 const result = Tools.addRecord(phone);
                 if (qq) Tools.addQq(phone, qq);
                 if (mobile) Tools.addMobile(phone, mobile);
+                if (wx) Tools.addWx(phone, wx);
                 if (result) alert('添加记录成功~');
                 // 如果是唐人id
                 if (Tools.isTangId(phone)) Tools.addTangId(phone, phone);
@@ -1904,7 +1910,7 @@ const customStorage = new CustomStorage();
                         <span class="gray">4：</span><select class="search_input j-comment-sel"><option value="" selected>未知评价</option><option value="1">已评价</option><option value="0">未评价</option><option value="-1">默认评价</option></select>
                         <span class="gray">5：</span><select class="search_input j-pig-type">${ORDERTYPES.map(type => `<option value="${type}">${type}</option>`)}</select>
                         <span class="gray">6：</span><select class="search_input j-shop-id"></select>
-                        <span class="gray">7：</span><select class="search_input j-come-type">${COMETYPE.map(type => `<option value="${type.value}" ${type.value == 'pig' ? 'selected' : ''}>${type.name}</option>`).join('')}</select>
+                        <span class="gray">7：</span><select class="search_input j-come-type">${COMETYPE.map(type => `<option ${type.disabled ? 'disabled' : ''} value="${type.value}" ${type.value == 'pig' ? 'selected' : ''}>${type.name}</option>`).join('')}</select>
                         <button class="search_btn reb j-come-type-search" style="">查询渠道做单7</button>
                         <button class="search_btn reb j-modifyLastRecord" style="">修改最后一个记录67</button>
                     </div>
@@ -2015,8 +2021,12 @@ const customStorage = new CustomStorage();
             })
             const qq = $byQQ.value;
             const phone = $phone.value;
+            const wx = $wx.value;
             if (fix && qq && !phone) {
                 $phone.value = `${fix}-${qq}`;
+            }
+            if (fix && wx && !phone) {
+                $phone.value = `${fix}-${wx}`;
             }
         }, false)
         // 把input textarea select恢复初始值
@@ -2870,7 +2880,7 @@ const customStorage = new CustomStorage();
             const arr = Tools.almightySearch(keywords);
             if (arr.length == 0) {
                 setCon([`没找到做单记录<span style="margin:15px;display:inline-block;width:auto;height:auto;" class="j-add-record-btn search"></span>`]);
-                Tools.addRecordBtn(phone, qqAdd.querySelector('.j-add-record-btn'), undefined, qq, mobile);
+                Tools.addRecordBtn(phone, qqAdd.querySelector('.j-add-record-btn'), undefined, qq, mobile, wx);
                 return;
             }
             setCon(Tools.displayAccounts(arr, true, undefined, undefined, arr.length, qq))
