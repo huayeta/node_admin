@@ -2004,7 +2004,8 @@ Object.assign(Tools, {
                 </div>
             </div>
             <div style="margin-bottom:10px; color:gray;">选购策略：债权，信用债为主，7天，利率债<15%，最大回撤<0.6，夏普比率>4.8可转债看行情<span class="red j-sort-preset-span" style="margin-left:10px;" data-sorts="${encodeURIComponent(JSON.stringify({ Ftype: '2', type: '信用', sale_time: '7', lv: '10' }))}">筛选债券</span><span style="margin-left:10px; color:red; cursor: pointer;" class="j-code-filter-clear">清楚筛选</span>
-                <span style="margin-left:10px; color:deepskyblue; cursor: pointer;" class="j-code-copy-name">复制基金名</span>    
+                <span style="margin-left:10px; color:deepskyblue; cursor: pointer;" class="j-code-copy-name">复制基金名</span>
+                <span style="margin-left:10px; color:deepskyblue; cursor: pointer;" class="j-code-copy-code">复制基金代码</span>  
                 <span style="margin-left:10px; color:red; cursor: pointer;" class="j-select-all">全选</span>
                 <span style="margin-left:10px; color:deepskyblue; cursor: pointer;" class="j-code-select-clear">清楚选择</span>，利率债购买，下跌之后如果小反弹多看2天，大回调直接买，出现回调直接卖</div>
             <div style="margin:10px 0;" class="gray j-sort-info">${JSON.stringify(SORT)}</div>
@@ -3071,6 +3072,18 @@ addEventListener($Content, 'click', e => {
     copyToClipboard(names);
     alert('复制成功');
 }, '.j-code-copy-name')
+// 复制当前的基金代码
+addEventListener($Content, 'click', e => {
+    const $tr = $table.querySelectorAll('tbody tr');
+    const names = [];
+    $tr.forEach(ele => {
+        const code = ele.getAttribute('data-code');
+        // console.log(code)
+        names.push(code);
+    })
+    copyToClipboard(names);
+    alert('复制成功');
+}, '.j-code-copy-code')
 // 定投计算
 document.querySelector('.j-fundDtCalculator').addEventListener('click', async e => {
     const $parent = e.target.closest('div.m-search');
